@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Home, Play } from 'lucide-react';
+import { Clapperboard, Home, Play, RotateCcw } from 'lucide-react';
 import { DRIVER_PROFILES, DriverId, GamePhase, HudSnapshot } from '../types/game';
 
 interface GameOverModalProps {
@@ -9,6 +9,7 @@ interface GameOverModalProps {
   onResume: () => void;
   onRestart: () => void;
   onBackToMenu: () => void;
+  onWatchReplay?: () => void;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = ({
@@ -18,10 +19,12 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   onResume,
   onRestart,
   onBackToMenu,
+  onWatchReplay,
 }) => {
   const driver = DRIVER_PROFILES[driverId];
   const isPaused = phase === GamePhase.PAUSED;
   const isNewRecord = hud.money > 0 && hud.money >= hud.highScore;
+  const canReplay = !isPaused && hud.replayHighlightsCount > 0 && Boolean(onWatchReplay);
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/65 p-4">
@@ -32,12 +35,12 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               isPaused ? 'text-amber-400' : 'text-rose-500'
             }`}
           >
-            {isPaused ? 'গেম বিরতি (Paused)' : 'জনতার হাতে ধরা!'}
+            {isPaused ? 'গেম বিরতি (Paused)' : 'রিকশা ভেঙে চুরমার!'}
           </h2>
           <p className="mt-1.5 text-sm text-zinc-300">
             {isPaused
               ? `${driver.nameBn}-এর রিকশা বর্তমানে থামানো আছে।`
-              : '“আমার ভুল হয়েছে, ক্ষমা করে দেন!” — ক্ষিপ্ত পুরান ঢাকাবাসী ঘিরে ফেলেছে!'}
+              : 'রিকশার হেলথ শেষ হয়ে চাকা ও ছাউনি ভেঙে রাস্তায় ছিটকে পড়েছে!'}
           </p>
         </div>
 
@@ -69,39 +72,52 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col gap-2.5 sm:flex-row">
-          {isPaused && (
+        <div className="flex flex-col gap-2.5">
+          {canReplay && (
             <button
               type="button"
-              onClick={onResume}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-zinc-950 hover:bg-amber-400 transition-colors cursor-pointer whitespace-nowrap"
+              onClick={onWatchReplay}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-sm font-bold text-rose-200 hover:bg-rose-500/25 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Play className="h-4 w-4 fill-current" />
-              <span>খেলা চালিয়ে যান</span>
+              <Clapperboard className="h-4 w-4" />
+              <span>সিনেমাটিক রিপ্লে দেখুন ({hud.replayHighlightsCount}টি হাইলাইট)</span>
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={onRestart}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              isPaused
-                ? 'border border-white/15 bg-zinc-900 text-white hover:bg-zinc-800'
-                : 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
-            }`}
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>আবার খেলুন</span>
-          </button>
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            {isPaused && (
+              <button
+                type="button"
+                onClick={onResume}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-zinc-950 hover:bg-amber-400 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>খেলা চালিয়ে যান</span>
+              </button>
+            )}
 
-          <button
-            type="button"
-            onClick={onBackToMenu}
-            className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900 px-4 py-3 text-sm font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Home className="h-4 w-4" />
-            <span>ড্রাইভার বদলান</span>
-          </button>
+            <button
+              type="button"
+              onClick={onRestart}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                isPaused
+                  ? 'border border-white/15 bg-zinc-900 text-white hover:bg-zinc-800'
+                  : 'bg-amber-500 text-zinc-950 hover:bg-amber-400'
+              }`}
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>আবার খেলুন</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onBackToMenu}
+              className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-zinc-900 px-4 py-3 text-sm font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Home className="h-4 w-4" />
+              <span>ড্রাইভার বদলান</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

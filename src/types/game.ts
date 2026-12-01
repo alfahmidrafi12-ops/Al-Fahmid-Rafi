@@ -62,7 +62,8 @@ export const DRIVER_PROFILES: Record<DriverId, DriverProfile> = {
 
 export type SignalColor = 'RED' | 'YELLOW' | 'GREEN';
 export type TrafficLightState = SignalColor | 'NONE';
-export type WeatherType = 'SUNNY' | 'CLOUDY' | 'RAINY' | 'GOLDEN';
+export type WeatherType = 'SUNNY' | 'CLOUDY' | 'RAINY' | 'GOLDEN' | 'NIGHT';
+export type AnimatedVendorKind = 'fuchka' | 'chanachur' | 'singara' | 'kettle_cha';
 
 export const WEATHER_LABELS_BN: Record<
   WeatherType,
@@ -88,6 +89,11 @@ export const WEATHER_LABELS_BN: Record<
     shortBn: 'বিকেল',
     descBn: 'গোধূলি আলো ও শান্ত বাতাস',
   },
+  NIGHT: {
+    nameBn: 'নিশি ঢাকা রাত',
+    shortBn: 'রাত',
+    descBn: 'সড়কবাতির উষ্ণ আলো ও জোনাকি রাতের আবহ',
+  },
 };
 
 export interface TrafficSignalHudInfo {
@@ -103,6 +109,22 @@ export interface BreakingNewsItem {
   headlineBn: string;
   tickerBn: string;
   locationBn: string;
+}
+
+export type StallCategory = 'veggie' | 'flower' | 'chai' | 'vendor';
+
+export interface ReplayHighlightHudInfo {
+  active: boolean;
+  clipIndex: number;
+  totalClips: number;
+  stallCategory: StallCategory;
+  combo: number;
+  earned: number;
+  districtNameBn: string;
+  progressRatio: number;
+  impactReached: boolean;
+  isFatalCrash?: boolean;
+  crashCauseBn?: string;
 }
 
 export interface HudSnapshot {
@@ -127,6 +149,8 @@ export interface HudSnapshot {
   trafficSignal?: TrafficSignalHudInfo;
   breakingNews?: BreakingNewsItem;
   gridlockActive: boolean;
+  replayHighlightsCount: number;
+  replay?: ReplayHighlightHudInfo;
 }
 
 export interface ScreenPopup {

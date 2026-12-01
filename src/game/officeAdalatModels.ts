@@ -384,9 +384,9 @@ export function createJudgeCourtModel(textures: ProceduralTexturePack): THREE.Gr
   const court = new THREE.Group();
   court.add(createContactShadowMesh(textures.contactShadow, 32, 24));
 
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65, metalness: 0.05 });
-  const redBrickMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.8 });
-  const marblePillarMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.1 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd2, roughness: 0.72, metalness: 0.04 });
+  const redBrickMat = new THREE.MeshStandardMaterial({ color: 0x8f241c, roughness: 0.84 });
+  const marblePillarMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d9, roughness: 0.45, metalness: 0.08 });
   const darkRoofMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
   const goldBrassMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.85 });
   const ironGateMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.8 });
@@ -571,7 +571,7 @@ export function createSecretariatOfficeModel(
   });
   const darkGlassMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.18, metalness: 0.72 });
   const louverMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 });
-  const acWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+  const acWhiteMat = new THREE.MeshStandardMaterial({ color: 0xd2d6dc, roughness: 0.54 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.8 });
 
   const w = 22;
@@ -707,7 +707,7 @@ export function createSecretariatOfficeModel(
 
   const aviationBeacon = new THREE.Mesh(
     new THREE.SphereGeometry(0.18, 7, 7),
-    new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 })
   );
   aviationBeacon.position.set(-6.5, h + 4.55, 2);
   office.add(aviationBeacon);
@@ -751,9 +751,11 @@ export function createCommercialBankTowerModel(
     roughness: 0.12,
     metalness: 0.85,
   });
-  const silverMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.42, metalness: 0.6 });
-  const crownGlowMat = new THREE.MeshBasicMaterial({
-    color: v % 3 === 1 ? 0x34d399 : v % 3 === 2 ? 0x38bdf8 : 0xfacc15,
+  const silverMat = new THREE.MeshStandardMaterial({ color: 0xc2cad4, roughness: 0.45, metalness: 0.58 });
+  const crownCopingMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.34,
+    metalness: 0.72,
   });
 
   const w = 18;
@@ -789,12 +791,12 @@ export function createCommercialBankTowerModel(
     tower.add(sideMullion);
   }
 
-  // Glowing Architectural Crown Ribbon & Rooftop Parapet
-  const crownBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, 0.38, d + 0.45), crownGlowMat);
+  // Brushed aluminum architectural crown parapet coping
+  const crownBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, 0.38, d + 0.45), crownCopingMat);
   crownBand.position.set(0, h - 0.55, 0);
   tower.add(crownBand);
 
-  const signMat = new THREE.MeshBasicMaterial({ map: getBankSign(v) });
+  const signMat = new THREE.MeshStandardMaterial({ map: getBankSign(v), roughness: 0.55 });
   const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(16.2, 2.9), signMat);
   signMesh.position.set(0, h - 2.3, d / 2 + 0.25);
   tower.add(signMesh);
@@ -811,9 +813,9 @@ export function createCommercialBankTowerModel(
   const revolvingDoor = new THREE.Mesh(
     new THREE.CylinderGeometry(1.2, 1.2, 2.6, 12),
     new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
+      color: 0xd8e1ea,
       roughness: 0.2,
-      metalness: 0.8,
+      metalness: 0.75,
       transparent: true,
       opacity: 0.85,
     })
@@ -883,6 +885,13 @@ export function createBarAssociationChamberModel(textures: ProceduralTexturePack
   mainBlock.receiveShadow = true;
   building.add(mainBlock);
 
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.32, 0.52, d + 0.32),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+  );
+  plinth.position.set(0, 0.26, 0);
+  building.add(plinth);
+
   [3.8, 7.5].forEach((vy) => {
     const balcony = new THREE.Mesh(new THREE.BoxGeometry(23.2, 0.35, 2.2), plasterMat);
     balcony.position.set(0, vy, 5.8);
@@ -937,7 +946,7 @@ export function createBarAssociationChamberModel(textures: ProceduralTexturePack
   parapet.position.set(0, h + 0.4, 0);
   building.add(parapet);
 
-  const plaqueMat = new THREE.MeshBasicMaterial({ map: getBarPlaque() });
+  const plaqueMat = new THREE.MeshStandardMaterial({ map: getBarPlaque(), roughness: 0.58 });
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 3.0), plaqueMat);
   plaque.position.set(0, 9.4, 5.18);
   building.add(plaque);
@@ -1021,12 +1030,12 @@ export function createTaxAndBankAnnexModel(textures: ProceduralTexturePack): THR
 
   const revolving = new THREE.Mesh(
     new THREE.CylinderGeometry(1.2, 1.2, 2.6, 10),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, transparent: true, opacity: 0.8 })
+    new THREE.MeshStandardMaterial({ color: 0xd8e1ea, roughness: 0.2, transparent: true, opacity: 0.8 })
   );
   revolving.position.set(0, 1.3, 6.1);
   building.add(revolving);
 
-  const plaqueMat = new THREE.MeshBasicMaterial({ map: getTaxPlaque() });
+  const plaqueMat = new THREE.MeshStandardMaterial({ map: getTaxPlaque(), roughness: 0.55 });
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.8), plaqueMat);
   plaque.position.set(0, 5.4, 6.15);
   building.add(plaque);
@@ -1037,7 +1046,7 @@ export function createTaxAndBankAnnexModel(textures: ProceduralTexturePack): THR
 
   const atmSign = new THREE.Mesh(
     new THREE.PlaneGeometry(1.8, 0.6),
-    new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 })
   );
   atmSign.position.set(7.5, 2.4, 7.72);
   building.add(atmSign);
@@ -1069,21 +1078,25 @@ export function createItTechHubTowerModel(
 
   const v = Math.abs(variant);
   const framePalette = [0x0f172a, 0x1e293b, 0x064e3b];
-  const glassPalette = [0x0ea5e9, 0x6366f1, 0x14b8a6];
-  const accentPalette = [0x38bdf8, 0xc084fc, 0x2dd4bf];
+  const glassPalette = [0x0e5a82, 0x1e3a5f, 0x0f5e59];
 
   const steelMat = new THREE.MeshStandardMaterial({
     color: framePalette[v % framePalette.length],
-    roughness: 0.38,
+    roughness: 0.42,
     metalness: 0.72,
   });
   const glassMat = new THREE.MeshStandardMaterial({
     color: glassPalette[v % glassPalette.length],
-    roughness: 0.12,
-    metalness: 0.8,
+    roughness: 0.14,
+    metalness: 0.78,
   });
-  const silverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.55 });
-  const glowAccentMat = new THREE.MeshBasicMaterial({ color: accentPalette[v % accentPalette.length] });
+  const liftGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x163850,
+    roughness: 0.14,
+    metalness: 0.76,
+  });
+  const silverMat = new THREE.MeshStandardMaterial({ color: 0xcfd5dc, roughness: 0.38, metalness: 0.55 });
+  const copingMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.72 });
 
   // Ground-to-3rd floor wider granite podium
   const podium = new THREE.Mesh(new THREE.BoxGeometry(15.2, 5.2, 11.4), steelMat);
@@ -1115,17 +1128,17 @@ export function createItTechHubTowerModel(
   liftSpine.position.set(5.9, (midH + 6.4) / 2, 2.6);
   tower.add(liftSpine);
 
-  const liftGlass = new THREE.Mesh(new THREE.BoxGeometry(2.3, midH + 4.8, 2.2), glowAccentMat);
+  const liftGlass = new THREE.Mesh(new THREE.BoxGeometry(2.3, midH + 4.8, 2.2), liftGlassMat);
   liftGlass.position.set(5.9, (midH + 6.4) / 2, 2.8);
   tower.add(liftGlass);
 
-  // Top setback Executive Crown + Illuminated Crown Strip
+  // Top setback Executive Crown + Brushed Aluminum Coping
   const topY = 5.2 + midH;
   const crown = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.6, 7.6), steelMat);
   crown.position.set(-0.6, topY + 1.8, -0.2);
   tower.add(crown);
 
-  const crownGlow = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.34, 7.8), glowAccentMat);
+  const crownGlow = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.34, 7.8), copingMat);
   crownGlow.position.set(-0.6, topY + 3.45, -0.2);
   tower.add(crownGlow);
 
@@ -1136,7 +1149,7 @@ export function createItTechHubTowerModel(
 
   const signMesh = new THREE.Mesh(
     new THREE.BoxGeometry(10.8, 2.4, 0.16),
-    new THREE.MeshBasicMaterial({ map: getItHubSign(v) })
+    new THREE.MeshStandardMaterial({ map: getItHubSign(v), roughness: 0.55 })
   );
   signMesh.position.set(-0.6, 6.7, 4.75);
   tower.add(signMesh);
@@ -1185,6 +1198,13 @@ export function createGovtMunicipalityOfficeModel(
   main.castShadow = true;
   main.receiveShadow = true;
   bldg.add(main);
+
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.32, 0.5, d + 0.32),
+    new THREE.MeshStandardMaterial({ color: 0x525b66, roughness: 0.9 })
+  );
+  plinth.position.set(0, 0.25, 0);
+  bldg.add(plinth);
 
   // Iconic horizontal cream concrete sunshade bands & deep vertical piers on all 4 facades
   for (let fy = 3.6; fy <= h; fy += 3.6) {
@@ -1243,7 +1263,7 @@ export function createGovtMunicipalityOfficeModel(
 
   const signMesh = new THREE.Mesh(
     new THREE.BoxGeometry(8.6, 2.25, 0.16),
-    new THREE.MeshBasicMaterial({ map: getNagarSign(v) })
+    new THREE.MeshStandardMaterial({ map: getNagarSign(v), roughness: 0.6 })
   );
   signMesh.position.set(0, 5.2, d / 2 + 0.38);
   bldg.add(signMesh);
@@ -1284,23 +1304,23 @@ export function createGarmentExportOfficeFactoryModel(
 
   const v = Math.abs(variant);
   const wallMat = new THREE.MeshStandardMaterial({
-    color: v % 2 === 0 ? 0xf1f5f9 : 0xe2e8f0,
-    roughness: 0.72,
+    color: v % 2 === 0 ? 0xdcd9d0 : 0xcfd5dc,
+    roughness: 0.78,
   });
   const accentMat = new THREE.MeshStandardMaterial({
     color: v % 2 === 0 ? 0x0f766e : 0x1d4ed8,
-    roughness: 0.52,
+    roughness: 0.58,
   });
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x1e3a5f,
-    roughness: 0.16,
-    metalness: 0.6,
+    color: 0x162d47,
+    roughness: 0.18,
+    metalness: 0.58,
   });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.7 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.52, metalness: 0.7 });
   const shutterMat = new THREE.MeshStandardMaterial({
     map: textures.corrugatedTin,
     color: 0x64748b,
-    roughness: 0.5,
+    roughness: 0.55,
     metalness: 0.55,
   });
 
@@ -1313,6 +1333,10 @@ export function createGarmentExportOfficeFactoryModel(
   core.castShadow = true;
   core.receiveShadow = true;
   bldg.add(core);
+
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.48, d + 0.3), steelMat);
+  plinth.position.set(0, 0.24, 0);
+  bldg.add(plinth);
 
   // Vertical colored corner brand stripes
   [-w / 2 + 0.5, w / 2 - 0.5].forEach((sx) => {
@@ -1361,7 +1385,7 @@ export function createGarmentExportOfficeFactoryModel(
   // Top fascia signboard
   const signMesh = new THREE.Mesh(
     new THREE.BoxGeometry(11.6, 2.1, 0.16),
-    new THREE.MeshBasicMaterial({ map: getGarmentSign(v) })
+    new THREE.MeshStandardMaterial({ map: getGarmentSign(v), roughness: 0.58 })
   );
   signMesh.position.set(0, h - 0.9, d / 2 + 0.18);
   bldg.add(signMesh);

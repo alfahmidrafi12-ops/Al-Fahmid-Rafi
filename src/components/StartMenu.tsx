@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, VolumeX, Play, Sun, Cloud, CloudRain, Sunset, Shuffle } from 'lucide-react';
+import { Volume2, VolumeX, Play, Sun, Cloud, CloudRain, Sunset, Moon, Shuffle } from 'lucide-react';
 import { DRIVER_PROFILES, DriverId, WeatherType } from '../types/game';
 import { soundEngine } from '../audio/soundEngine';
 
@@ -39,7 +39,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
             ধান্দাবাজ ৩D
           </h1>
           <p className="mt-1 text-sm text-zinc-300 sm:text-base">
-            পুরান ঢাকা রিকশা মেহেম · সবজির দোকান সাফ · বাস ও সিএনজি ট্রাফিক
+            সম্পূর্ণ ঢাকা শহর রিকশা মেহেম · পুরান ঢাকা, শাহবাগ, মতিঝিল, গুলশান ও মিরপুর
           </p>
           {highScore > 0 && (
             <p className="mt-2 text-xs text-zinc-400">
@@ -113,6 +113,18 @@ export const StartMenu: React.FC<StartMenuProps> = ({
           >
             <Sunset className="h-3.5 w-3.5" />
             <span>বিকেল</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectWeather('NIGHT')}
+            className={`flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              !autoWeather && weather === 'NIGHT'
+                ? 'bg-indigo-500 text-white'
+                : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
+            }`}
+          >
+            <Moon className="h-3.5 w-3.5" />
+            <span>রাত</span>
           </button>
 
           <div className="h-5 w-px bg-white/12" />

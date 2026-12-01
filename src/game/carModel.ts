@@ -14,7 +14,7 @@ function getCarTextures(): {
     pCanvas.width = 256;
     pCanvas.height = 76;
     const pCtx = pCanvas.getContext('2d')!;
-    pCtx.fillStyle = '#f8fafc';
+    pCtx.fillStyle = '#ebe7dd';
     pCtx.fillRect(0, 0, 256, 76);
     pCtx.strokeStyle = '#0f172a';
     pCtx.lineWidth = 5;
@@ -34,7 +34,7 @@ function getCarTextures(): {
     tCanvas.width = 160;
     tCanvas.height = 56;
     const tCtx = tCanvas.getContext('2d')!;
-    tCtx.fillStyle = '#facc15';
+    tCtx.fillStyle = '#d4a216';
     tCtx.fillRect(0, 0, 160, 56);
     tCtx.fillStyle = '#0f172a';
     tCtx.fillRect(0, 44, 160, 12);
@@ -63,15 +63,15 @@ export function createDhakaCarModel(
   car.add(createContactShadowMesh(textures.contactShadow, 2.55, 5.15));
 
   const v = ((variant % 5) + 5) % 5;
-  // 0: Pearl White Allion, 1: Silver Metallic Axio, 2: Black VIP Premio, 3: Yellow Dhaka Cab, 4: Crimson Sedan
-  const bodyColors = [0xf1f5f9, 0xcbd5e1, 0x18181b, 0xfacc15, 0x991b1b];
+  // 0: Off-White Allion, 1: Metallic Pewter Axio, 2: Black VIP Premio, 3: Mustard Yellow Dhaka Cab, 4: Maroon Sedan
+  const bodyColors = [0xe8e4d9, 0xb8c0c8, 0x1b1e23, 0xd4a216, 0x8a2424];
   const paintColor = bodyColors[v];
   const isTaxi = v === 3;
 
   const paintMat = new THREE.MeshStandardMaterial({
     color: paintColor,
-    roughness: 0.22,
-    metalness: 0.42,
+    roughness: 0.28,
+    metalness: 0.34,
   });
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0x0f172a,
@@ -84,9 +84,9 @@ export function createDhakaCarModel(
     metalness: 0.15,
   });
   const chromeMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.16,
-    metalness: 0.9,
+    color: 0xcfd5dc,
+    roughness: 0.24,
+    metalness: 0.78,
   });
   const tireMat = new THREE.MeshStandardMaterial({
     color: 0x111827,

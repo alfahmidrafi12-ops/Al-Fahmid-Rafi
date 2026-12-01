@@ -301,11 +301,11 @@ export function createFlowerShopModel(
   const bucketMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.55 });
   const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
 
-  const marigoldMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 });
-  const yellowMarigoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.52 });
-  const roseMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.48 });
-  const tuberoseMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
-  const lotusMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.5 });
+  const marigoldMat = new THREE.MeshStandardMaterial({ color: 0xda6816, roughness: 0.6 });
+  const yellowMarigoldMat = new THREE.MeshStandardMaterial({ color: 0xd4a418, roughness: 0.56 });
+  const roseMat = new THREE.MeshStandardMaterial({ color: 0xb92b27, roughness: 0.52 });
+  const tuberoseMat = new THREE.MeshStandardMaterial({ color: 0xe6e1d5, roughness: 0.52 });
+  const lotusMat = new THREE.MeshStandardMaterial({ color: 0xc94282, roughness: 0.55 });
   const floralMats = [marigoldMat, yellowMarigoldMat, roseMat, tuberoseMat, lotusMat];
 
   // Stepped 2-tier floral display stand
@@ -446,7 +446,7 @@ export function createUniqueStreetVendorModel(
     slantedShelf.rotation.x = 0.24;
     group.add(slantedShelf);
 
-    const bookColors = [0xef4444, 0x3b82f6, 0xfacc15, 0x10b981, 0xf8fafc, 0xa855f7];
+    const bookColors = [0xc43632, 0x2b62b8, 0xd4a418, 0x168a5c, 0xe4dfd3, 0x8744ba];
     for (let b = 0; b < 8; b++) {
       const book = new THREE.Mesh(
         new THREE.BoxGeometry(0.18, 0.1 + (b % 3) * 0.04, 0.26),
@@ -511,7 +511,7 @@ export function createUniqueStreetVendorModel(
     stick.position.set(-0.22, 1.25, -0.1);
     group.add(stick);
 
-    const balloonPalette = [0xef4444, 0x3b82f6, 0xfacc15, 0xec4899, 0x22c55e, 0xa855f7, 0xf97316];
+    const balloonPalette = [0xc4322d, 0x2d62b8, 0xd4a418, 0xc83a7c, 0x1e8f48, 0x8744ba, 0xc95e18];
     for (let i = 0; i < 8; i++) {
       const ang = (i / 8) * Math.PI * 2;
       const rad = 0.22 + (i % 2) * 0.14;
@@ -572,7 +572,7 @@ export function createUniqueStreetVendorModel(
     glassBox.position.set(0.15, 1.06, 0);
     group.add(glassBox);
 
-    const fuchkaMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.58 });
+    const fuchkaMat = new THREE.MeshStandardMaterial({ color: 0xd68914, roughness: 0.62 });
     for (let i = 0; i < 14; i++) {
       const ball = new THREE.Mesh(geos.fuchkaBall, fuchkaMat);
       ball.position.set(
@@ -602,8 +602,8 @@ export function createUniqueStreetVendorModel(
     group.add(signMesh);
   } else {
     // Green Coconuts & Mangoes Heap ("ডাব ও মৌসুমি ফল")
-    const coconutMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.68 });
-    const mangoMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+    const coconutMat = new THREE.MeshStandardMaterial({ color: 0x568a14, roughness: 0.72 });
+    const mangoMat = new THREE.MeshStandardMaterial({ color: 0xd4a418, roughness: 0.5 });
     for (let i = 0; i < 8; i++) {
       const coco = new THREE.Mesh(geos.coconut, i % 4 === 3 ? mangoMat : coconutMat);
       coco.scale.set(1.0, 1.15, 1.0);
@@ -661,17 +661,47 @@ export function populateSidewalksForCell(
   const rng = createSeededRng(cellIndex * 7919 + 4099);
   const smashableStalls: ProceduralSidewalkStallEntry[] = [];
 
-  // Track static prop exclusion spots on sidewalks so nothing clips bus shelters, dumpsters, power-up kiosks, or poles
+  // Track static prop exclusion spots on sidewalks so nothing clips bus shelters, dumpsters, power-up kiosks, overbridge stairs, open shops, or poles
   const blockedZones: Array<{ x: number; z: number; r: number }> = [
-    { x: 10.35, z: -21.0, r: 4.0 }, // Bus shelter NS
-    { x: -21.0, z: 10.35, r: 4.0 }, // Bus shelter EW
-    { x: -10.4, z: -17.5, r: 3.4 }, // DSCC Dumpster
+    { x: 10.35, z: -25.5, r: 4.2 }, // Bus shelter NS
+    { x: -25.5, z: 10.35, r: 4.2 }, // Bus shelter EW
+    { x: -10.55, z: -21.8, r: 3.4 }, // DSCC Dumpster
     { x: 10.1, z: 12.2, r: 2.5 }, // Dir sign A
     { x: -12.2, z: -10.1, r: 2.5 }, // Dir sign B
     { x: 9.85, z: 30.8, r: 3.6 }, // Interactive Chai-Break Kiosk
     { x: -9.85, z: -33.8, r: 3.6 }, // Interactive Jhal-Muri Kiosk
     { x: -30.8, z: 9.85, r: 3.6 }, // Interactive Chai-Break Kiosk EW
     { x: -32.2, z: -9.85, r: 3.6 }, // Interactive Jhal-Muri Kiosk EW
+    { x: 10.4, z: -10.6, r: 3.4 }, // DMP Traffic Police Box
+    { x: -10.1, z: 10.1, r: 3.0 }, // Corner Police Island
+    { x: 34.5, z: 10.15, r: 3.8 }, // Overbridge North Column/Stair
+    { x: 34.5, z: -10.15, r: 3.8 }, // Overbridge South Column/Stair
+    { x: 37.8, z: 10.15, r: 3.2 }, // Overbridge East Stair Base
+    { x: 37.8, z: -10.15, r: 3.2 }, // Overbridge West Stair Base
+    { x: -10.45, z: -26.2, r: 2.8 }, // Garment Stall A
+    { x: 10.45, z: 24.5, r: 2.8 }, // Garment Stall B
+    { x: 24.5, z: 10.45, r: 2.8 }, // Nilkhet Books A
+    { x: -24.5, z: -10.45, r: 2.8 }, // Nilkhet Books B
+    { x: -11.15, z: 30.8, r: 3.2 }, // Campaign Camp NS
+    { x: 30.8, z: -11.15, r: 3.2 }, // Campaign Camp EW
+    { x: -10.85, z: -38.5, r: 3.0 }, // Tong Cha Stall NS
+    { x: -38.5, z: -10.85, r: 3.0 }, // Tong Cha Stall EW
+    { x: -34.5, z: -10.55, r: 2.6 }, // Sugarcane Cart
+    { x: 10.85, z: -30.5, r: 2.4 }, // Tire Puncture Nook
+    { x: 10.55, z: -39.5, r: 2.4 }, // Water/Fruit Van NS
+    { x: -39.5, z: 10.55, r: 2.4 }, // Water/Fruit Van EW
+    { x: 10.65, z: 38.5, r: 2.2 }, // DESCO Transformer
+    { x: -10.55, z: 36.5, r: 2.4 }, // Newspaper Stand
+    { x: -10.45, z: 22.8, r: 2.4 }, // bKash Kiosk A
+    { x: 20.6, z: 10.45, r: 2.4 }, // bKash Kiosk B
+    { x: -9.15, z: -19.2, r: 1.8 }, // CNG Stand Board
+    { x: 9.05, z: 22.0, r: 2.2 }, // WASA Roadwork
+    { x: 9.05, z: 12.2, r: 1.8 }, // WASA Hydrant +
+    { x: -9.05, z: -12.2, r: 1.8 }, // WASA Hydrant -
+    { x: -13.4, z: 18.2, r: 4.0 }, // Open Shop Front 1
+    { x: 13.4, z: -18.2, r: 4.0 }, // Open Shop Front 2
+    { x: 18.2, z: -13.4, r: 4.0 }, // Open Shop Front 3
+    { x: -18.2, z: 13.4, r: 4.0 }, // Open Shop Front 4
   ];
   ([-1, 1] as const).forEach((sx) => {
     ([-1, 1] as const).forEach((sz) => {
@@ -679,6 +709,12 @@ export function populateSidewalksForCell(
       blockedZones.push({ x: sx * 29.0, z: sz * 11.4, r: 2.0 }); // Utility pole EW
       blockedZones.push({ x: sx * 9.0, z: sz * 26.0, r: 1.6 }); // Streetlamp NS
       blockedZones.push({ x: sx * 26.0, z: sz * 9.0, r: 1.6 }); // Streetlamp EW
+      blockedZones.push({ x: sx * 12.9, z: sz * 12.9, r: 2.6 }); // Corner Tree
+      blockedZones.push({ x: sx * 12.9, z: sz * 36.0, r: 2.6 }); // NS Alley Tree
+      blockedZones.push({ x: sx * 30.2, z: sz * 13.3, r: 2.6 }); // EW Alley Tree
+      blockedZones.push({ x: sx * 8.75, z: sz * 15.2, r: 2.2 }); // Footpath Guardrail NS
+      blockedZones.push({ x: sx * 15.2, z: sz * 8.75, r: 2.2 }); // Footpath Guardrail EW
+      blockedZones.push({ x: sx * 11.9, z: -sz * 14.8, r: 1.8 }); // Election Poster Board
     });
   });
 

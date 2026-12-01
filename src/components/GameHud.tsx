@@ -7,6 +7,7 @@ import {
   Cloud,
   CloudRain,
   Gamepad2,
+  Moon,
   Newspaper,
   Pause,
   Shuffle,
@@ -553,6 +554,17 @@ export const GameHud: React.FC<GameHudProps> = ({
               >
                 <Sunset className="h-3.5 w-3.5" />
                 <span>বিকেল</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeWeather('NIGHT')}
+                title="নিশি ঢাকা রাত"
+                className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  hud.weather === 'NIGHT' ? 'bg-zinc-700 text-indigo-300' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <Moon className="h-3.5 w-3.5" />
+                <span>রাত</span>
               </button>
             </div>
 

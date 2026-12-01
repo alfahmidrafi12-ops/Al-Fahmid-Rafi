@@ -23,7 +23,7 @@ interface SharedNpcPrimitives {
   shoeWhiteMat: THREE.MeshStandardMaterial;
   sandalMat: THREE.MeshStandardMaterial;
   phoneBodyMat: THREE.MeshStandardMaterial;
-  phoneScreenMat: THREE.MeshBasicMaterial;
+  phoneScreenMat: THREE.MeshStandardMaterial;
   gamchaMat: THREE.MeshStandardMaterial;
   juteMat: THREE.MeshStandardMaterial;
   caneMat: THREE.MeshStandardMaterial;
@@ -51,10 +51,10 @@ function getNpcPrimitives(): SharedNpcPrimitives {
     hairMat: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 }),
     beardMat: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 }),
     shoeBlackMat: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.2 }),
-    shoeWhiteMat: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }),
+    shoeWhiteMat: new THREE.MeshStandardMaterial({ color: 0xe0dbd0, roughness: 0.65 }),
     sandalMat: new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.82 }),
     phoneBodyMat: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.7 }),
-    phoneScreenMat: new THREE.MeshBasicMaterial({ color: 0x7dd3fc }),
+    phoneScreenMat: new THREE.MeshStandardMaterial({ color: 0x4b7ea1, roughness: 0.25, metalness: 0.2 }),
     gamchaMat: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.78 }),
     juteMat: new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.92 }),
     caneMat: new THREE.MeshStandardMaterial({ color: 0x5c2d16, roughness: 0.7 }),
@@ -146,7 +146,7 @@ function createGraminNpc(seed: number, textures: ProceduralTexturePack): Pedestr
     color: SKIN_TONES[Math.abs(seed) % SKIN_TONES.length],
     roughness: 0.72,
   });
-  const fatuaColors = [0xf8fafc, 0xfef08a, 0xd1fae5, 0xfed7aa, 0xcbd5e1];
+  const fatuaColors = [0xe8e3d6, 0xded39c, 0xc4d9cc, 0xe8c7a6, 0xc0c8d0];
   const shirtMat = new THREE.MeshStandardMaterial({
     color: fatuaColors[Math.abs(seed) % fatuaColors.length],
     roughness: 0.74,
@@ -243,7 +243,7 @@ function createSmartNpc(seed: number, textures: ProceduralTexturePack): Pedestri
     color: SKIN_TONES[Math.abs(seed + 1) % SKIN_TONES.length],
     roughness: 0.68,
   });
-  const shirtPal = [0xffffff, 0xe0f2fe, 0xfef3c7, 0xfce7f3, 0xe2e8f0];
+  const shirtPal = [0xebe8df, 0xcbdce8, 0xe8ddba, 0xe2ccd5, 0xd3d8df];
   const pantPal = [0x0f172a, 0x1e293b, 0x334155, 0x27272a];
   const blazerPal = [0x1e293b, 0x0f172a, 0x312e81, 0x3f3f46];
 
@@ -350,14 +350,14 @@ function createCityStyleNpc(seed: number, textures: ProceduralTexturePack): Pede
     color: SKIN_TONES[Math.abs(seed + 2) % SKIN_TONES.length],
     roughness: 0.68,
   });
-  const hoodieColors = [0xdc2626, 0x2563eb, 0x7c3aed, 0x0f172a, 0x16a34a, 0xea580c];
-  const jeanColors = [0x1e3a8a, 0x18181b, 0x334155];
+  const hoodieColors = [0xb92b27, 0x25529e, 0x6236a8, 0x181c24, 0x1b7a42, 0xc85418];
+  const jeanColors = [0x1e3369, 0x181a20, 0x333c48];
 
   const jacketColor = hoodieColors[Math.abs(seed) % hoodieColors.length];
-  const jacketMat = new THREE.MeshStandardMaterial({ color: jacketColor, roughness: 0.62 });
+  const jacketMat = new THREE.MeshStandardMaterial({ color: jacketColor, roughness: 0.68 });
   const sleeveMat = new THREE.MeshStandardMaterial({
-    color: seed % 2 === 0 ? 0xf8fafc : jacketColor,
-    roughness: 0.65,
+    color: seed % 2 === 0 ? 0xe0dbd0 : jacketColor,
+    roughness: 0.7,
   });
   const jeanMat = new THREE.MeshStandardMaterial({
     color: jeanColors[Math.abs(seed) % jeanColors.length],
@@ -380,7 +380,7 @@ function createCityStyleNpc(seed: number, textures: ProceduralTexturePack): Pede
 
   const slingStrap = new THREE.Mesh(
     new THREE.BoxGeometry(0.06, 0.62, 0.28),
-    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
+    new THREE.MeshStandardMaterial({ color: 0xca9a1c, roughness: 0.58 })
   );
   slingStrap.position.set(0, 1.09, 0);
   slingStrap.rotation.z = 0.58;
@@ -416,7 +416,7 @@ function createCityStyleNpc(seed: number, textures: ProceduralTexturePack): Pede
     head.add(capBrim);
   } else {
     // Sleek Over-Ear Wireless Headphones
-    const hpMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.5 });
+    const hpMat = new THREE.MeshStandardMaterial({ color: 0x2a769e, roughness: 0.4, metalness: 0.45 });
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.02, 6, 12, Math.PI), hpMat);
     band.position.y = 0.02;
     head.add(band);
@@ -469,13 +469,13 @@ function createMurubbiNpc(seed: number, textures: ProceduralTexturePack): Pedest
     color: SKIN_TONES[Math.abs(seed) % SKIN_TONES.length],
     roughness: 0.72,
   });
-  const panjabiPal = [0xf8fafc, 0xfef3c7, 0xd1fae5, 0xe2e8f0, 0xdbeafe];
+  const panjabiPal = [0xe8e4d8, 0xe6d9b3, 0xc4d8cb, 0xd4d9df, 0xcad6e6];
   const panjabiMat = new THREE.MeshStandardMaterial({
     color: panjabiPal[Math.abs(seed) % panjabiPal.length],
-    roughness: 0.74,
+    roughness: 0.78,
   });
-  const pajamaMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 });
-  const tupiMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68 });
+  const pajamaMat = new THREE.MeshStandardMaterial({ color: 0xe6e2d6, roughness: 0.8 });
+  const tupiMat = new THREE.MeshStandardMaterial({ color: 0xebe8df, roughness: 0.72 });
 
   // Flowing Panjabi knee-length coat
   const panjabiSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.56, 10), panjabiMat);
@@ -555,8 +555,8 @@ function createFeriwalaNpc(seed: number, textures: ProceduralTexturePack): Pedes
     color: SKIN_TONES[Math.abs(seed + 1) % SKIN_TONES.length],
     roughness: 0.72,
   });
-  const vestColors = [0x0f766e, 0xb45309, 0x991b1b, 0x1e40af];
-  const shirtMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75 });
+  const vestColors = [0x11635b, 0x9c490d, 0x8a1c1c, 0x1d3b8a];
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0xd5dadf, roughness: 0.78 });
   const vestMat = new THREE.MeshStandardMaterial({
     color: vestColors[Math.abs(seed) % vestColors.length],
     roughness: 0.7,
@@ -599,7 +599,7 @@ function createFeriwalaNpc(seed: number, textures: ProceduralTexturePack): Pedes
     basket.position.set(0, 0.24, 0);
     head.add(basket);
 
-    const fruitColors = [0x16a34a, 0xfacc15, 0xea580c];
+    const fruitColors = [0x1b7c3e, 0xd4a418, 0xc95212];
     for (let f = 0; f < 5; f++) {
       const fruit = new THREE.Mesh(
         new THREE.SphereGeometry(0.08, 6, 6),
@@ -699,4 +699,100 @@ export function createDiverseDhakaNpcModel(
     rig.root.scale.setScalar(0.78);
   }
   return rig;
+}
+
+/**
+ * 7. STREET CHAIN-SNATCHER / THIEF ("চোর / ছিনতাইকারী")
+ * Dark hoodie, masked lower face with red gamcha, black cap, clutching a gleaming stolen gold chain in hand.
+ */
+export function createChainThiefModel(seed: number, textures: ProceduralTexturePack): PedestrianRig {
+  const prim = getNpcPrimitives();
+  const root = new THREE.Group();
+  root.add(createContactShadowMesh(textures.contactShadow, 0.88, 0.88));
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: SKIN_TONES[Math.abs(seed) % SKIN_TONES.length],
+    roughness: 0.72,
+  });
+  const hoodieMat = new THREE.MeshStandardMaterial({ color: 0x1e222b, roughness: 0.76 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x14171f, roughness: 0.82 });
+  const maskMat = new THREE.MeshStandardMaterial({ color: 0x9f1d1d, roughness: 0.78 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.7 });
+  const goldChainMat = new THREE.MeshStandardMaterial({
+    color: 0xe6b830,
+    roughness: 0.22,
+    metalness: 0.86,
+  });
+
+  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.22), pantsMat);
+  hips.position.set(0, 0.72, 0);
+  root.add(hips);
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.54, 0.25), hoodieMat);
+  torso.position.set(0, 1.09, 0);
+  root.add(torso);
+
+  // Dark hoodie collar
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.055, 6, 12), hoodieMat);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(0, 1.35, 0.02);
+  root.add(collar);
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.5, 0);
+  const skull = new THREE.Mesh(prim.headGeo, skinMat);
+  head.add(skull);
+  addEyes(head, prim);
+
+  // Red cloth face mask covering nose & mouth
+  const mask = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.156, 0.148, 0.125, 10),
+    maskMat
+  );
+  mask.position.set(0, -0.05, -0.008);
+  head.add(mask);
+
+  // Low-brim black baseball cap
+  const capCrown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.158, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.48),
+    capMat
+  );
+  capCrown.position.y = 0.02;
+  head.add(capCrown);
+  const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.024, 0.14), capMat);
+  capBrim.position.set(0, 0.035, -0.155);
+  head.add(capBrim);
+  root.add(head);
+
+  const legL = buildPivotLeg(-0.1, 0.64, pantsMat, prim.shoeBlackMat, prim);
+  const legR = buildPivotLeg(0.1, 0.64, pantsMat, prim.shoeBlackMat, prim);
+  root.add(legL);
+  root.add(legR);
+
+  const armL = buildPivotArm(-0.27, 1.29, hoodieMat, skinMat, prim, false);
+  const armR = buildPivotArm(0.27, 1.29, hoodieMat, skinMat, prim, false);
+
+  // Gleaming stolen gold necklace loop clutched in right hand
+  const stolenChain = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 6, 14), goldChainMat);
+  stolenChain.position.set(0, -0.56, -0.08);
+  stolenChain.rotation.y = Math.PI / 2;
+  armR.add(stolenChain);
+
+  root.add(armL);
+  root.add(armR);
+
+  root.scale.setScalar(0.78);
+  return {
+    root,
+    legL,
+    legR,
+    armL,
+    armR,
+    head,
+    archetype: 'city_style',
+    hasGamcha: true,
+    walkingSpeed: 4.9,
+    direction: 1,
+    phase: (seed * 1.91) % (Math.PI * 2),
+  };
 }

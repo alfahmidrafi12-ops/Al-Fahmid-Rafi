@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { soundEngine } from './audio/soundEngine';
+import { CinematicReplayOverlay } from './components/CinematicReplayOverlay';
 import { GameHud } from './components/GameHud';
 import { GameOverModal } from './components/GameOverModal';
 import { StartMenu } from './components/StartMenu';
@@ -34,6 +35,7 @@ const INITIAL_HUD: HudSnapshot = {
   autoWeather: true,
   roadGrip: 1.0,
   gridlockActive: false,
+  replayHighlightsCount: 0,
 };
 
 export function App() {
@@ -133,6 +135,25 @@ export function App() {
     engineRef.current?.setTouchInput(partial);
   }, []);
 
+  const handleWatchReplay = useCallback(() => {
+    setPopups([]);
+    engineRef.current?.startCinematicReplay();
+  }, []);
+
+  const handleSkipReplay = useCallback(() => {
+    engineRef.current?.skipCinematicReplay();
+  }, []);
+
+  const handlePrevReplayClip = useCallback(() => {
+    engineRef.current?.prevReplayClip();
+  }, []);
+
+  const handleNextReplayClip = useCallback(() => {
+    engineRef.current?.nextReplayClip();
+  }, []);
+
+  const isReplayActive = phase === GamePhase.GAME_OVER && Boolean(hud.replay?.active);
+
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-zinc-950">
       {/* Dedicated isolated WebGL canvas container (never torn down by React state updates) */}
@@ -159,7 +180,7 @@ export function App() {
 
       {(phase === GamePhase.PLAYING ||
         phase === GamePhase.PAUSED ||
-        phase === GamePhase.GAME_OVER) && (
+        (phase === GamePhase.GAME_OVER && !isReplayActive)) && (
         <GameHud
           hud={hud}
           driverId={selectedDriver}
@@ -176,7 +197,16 @@ export function App() {
         />
       )}
 
-      {(phase === GamePhase.PAUSED || phase === GamePhase.GAME_OVER) && (
+      {isReplayActive && hud.replay && (
+        <CinematicReplayOverlay
+          replay={hud.replay}
+          onPrevClip={handlePrevReplayClip}
+          onNextClip={handleNextReplayClip}
+          onSkipReplay={handleSkipReplay}
+        />
+      )}
+
+      {(phase === GamePhase.PAUSED || (phase === GamePhase.GAME_OVER && !isReplayActive)) && (
         <GameOverModal
           phase={phase}
           hud={hud}
@@ -184,6 +214,7 @@ export function App() {
           onResume={handlePause}
           onRestart={handleStartGame}
           onBackToMenu={handleBackToMenu}
+          onWatchReplay={handleWatchReplay}
         />
       )}
     </main>

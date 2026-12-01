@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 export interface ProceduralTexturePack {
   asphalt: THREE.CanvasTexture;
+  centerAsphalt: THREE.CanvasTexture;
   asphaltBump: THREE.CanvasTexture;
   curb: THREE.CanvasTexture;
   sidewalk: THREE.CanvasTexture;
@@ -42,15 +43,30 @@ export interface ProceduralTexturePack {
   billboards: THREE.CanvasTexture[];
   verticalBanners: THREE.CanvasTexture[];
   openShopSigns: THREE.CanvasTexture[];
+  openShopInteriors: THREE.CanvasTexture[];
+  openShopBladeSigns: THREE.CanvasTexture[];
+  shopFloorTiles: THREE.CanvasTexture;
   electionPosters: THREE.CanvasTexture[];
   electionPosterRope: THREE.CanvasTexture;
   npcScoldBubbles: THREE.CanvasTexture[];
   vehicleScoldBubbles: THREE.CanvasTexture[];
+  chainSnatchBubbles: THREE.CanvasTexture[];
+  protestPlacards: THREE.CanvasTexture[];
+  protestBanner: THREE.CanvasTexture;
+  protestFlag: THREE.CanvasTexture;
+  protestBubbles: THREE.CanvasTexture[];
+  protestPlacardsB: THREE.CanvasTexture[];
+  protestBannerB: THREE.CanvasTexture;
+  protestFlagB: THREE.CanvasTexture;
+  protestBubblesB: THREE.CanvasTexture[];
+  protestClashBubbles: THREE.CanvasTexture[];
   uTurnRoadMark: THREE.CanvasTexture;
   uTurnSign: THREE.CanvasTexture;
   metroPillarBadge: THREE.CanvasTexture;
   chaiBreakKioskSign: THREE.CanvasTexture;
   jhalMuriKioskSign: THREE.CanvasTexture;
+  lampGlowTex: THREE.CanvasTexture;
+  startElectionBanner: THREE.Texture;
   disposeAll: () => void;
 }
 
@@ -93,26 +109,26 @@ function finalizeDataTexture(
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTexturePack {
   const allTextures: THREE.Texture[] = [];
 
-  // 1. Authentic Bangladesh Dhaka Asphalt Road (Bitumen patches, dusty shoulders, alligator cracks & Bangla stencil)
+  // 1. Authentic Bangladesh Dhaka Asphalt Road (Bitumen patches, dusty shoulders, alligator cracks & weathered markings)
   const roadCanvas = document.createElement('canvas');
   roadCanvas.width = 512;
   roadCanvas.height = 512;
   const rCtx = roadCanvas.getContext('2d')!;
-  rCtx.fillStyle = '#252a32';
+  rCtx.fillStyle = '#22262d';
   rCtx.fillRect(0, 0, 512, 512);
 
   // Dusty Dhaka roadside shoulder grime along both curb gutters
-  const leftDust = rCtx.createLinearGradient(0, 0, 38, 0);
-  leftDust.addColorStop(0, 'rgba(116, 102, 82, 0.58)');
-  leftDust.addColorStop(1, 'rgba(116, 102, 82, 0)');
+  const leftDust = rCtx.createLinearGradient(0, 0, 44, 0);
+  leftDust.addColorStop(0, 'rgba(112, 95, 70, 0.56)');
+  leftDust.addColorStop(1, 'rgba(112, 95, 70, 0)');
   rCtx.fillStyle = leftDust;
-  rCtx.fillRect(0, 0, 38, 512);
+  rCtx.fillRect(0, 0, 44, 512);
 
-  const rightDust = rCtx.createLinearGradient(474, 0, 512, 0);
-  rightDust.addColorStop(0, 'rgba(116, 102, 82, 0)');
-  rightDust.addColorStop(1, 'rgba(116, 102, 82, 0.58)');
+  const rightDust = rCtx.createLinearGradient(468, 0, 512, 0);
+  rightDust.addColorStop(0, 'rgba(112, 95, 70, 0)');
+  rightDust.addColorStop(1, 'rgba(112, 95, 70, 0.56)');
   rCtx.fillStyle = rightDust;
-  rCtx.fillRect(474, 0, 38, 512);
+  rCtx.fillRect(468, 0, 44, 512);
 
   // Road surface mineral aggregate texture + paired linear bump canvas
   const roadBumpCanvas = document.createElement('canvas');
@@ -122,37 +138,80 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   rbCtx.fillStyle = '#808080';
   rbCtx.fillRect(0, 0, 256, 256);
 
-  const shades = ['#1e232b', '#282e38', '#333a46', '#3d4554'];
-  for (let i = 0; i < 2000; i++) {
-    const rx = Math.random() * 512;
-    const ry = Math.random() * 512;
+  // Seamless intersection road square matching exact bitumen grain & tone (eliminates flat grey intersection seam!)
+  const centerRoadCanvas = document.createElement('canvas');
+  centerRoadCanvas.width = 256;
+  centerRoadCanvas.height = 256;
+  const crCtx = centerRoadCanvas.getContext('2d')!;
+  crCtx.fillStyle = '#22262d';
+  crCtx.fillRect(0, 0, 256, 256);
+
+  const shades = ['#1a1e24', '#232830', '#2b3038', '#333840'];
+  for (let i = 0; i < 3600; i++) {
+    const rx = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 512;
+    const ry = (Math.cos(i * 78.233) * 19341.123 % 1 + 1) % 1 * 512;
     rCtx.fillStyle = shades[i & 3];
-    rCtx.fillRect(rx, ry, 3, 3);
-    rbCtx.fillStyle = i % 2 === 0 ? '#9c9c9c' : '#646464';
+    rCtx.fillRect(rx, ry, i % 3 === 0 ? 2 : 3, i % 3 === 0 ? 2 : 3);
+    crCtx.fillStyle = shades[i & 3];
+    crCtx.fillRect(rx * 0.5, ry * 0.5, 2, 2);
+    rbCtx.fillStyle = i % 2 === 0 ? '#a8a8a8' : '#585858';
     rbCtx.fillRect(rx * 0.5, ry * 0.5, 2, 2);
   }
 
-  // Worn tire rut tracks across all 4 distinct lanes (2 inbound + 2 outbound)
-  rCtx.fillStyle = 'rgba(14, 17, 22, 0.40)';
+  // Worn tire rut tracks & oil sheen patina across all 4 distinct lanes (2 inbound + 2 outbound)
+  rCtx.fillStyle = 'rgba(10, 12, 16, 0.42)';
   rCtx.fillRect(46, 0, 56, 512);
   rCtx.fillRect(156, 0, 58, 512);
   rCtx.fillRect(298, 0, 58, 512);
   rCtx.fillRect(410, 0, 56, 512);
 
-  // Authentic cold-mix bitumen repair patches + hairline tarmac cracks
-  rCtx.fillStyle = '#1b1f26';
+  // Subtle cross-wear in intersection square + cold-mix bitumen patch + stamped WASA iron manhole cover
+  crCtx.fillStyle = 'rgba(12, 14, 18, 0.24)';
+  crCtx.fillRect(36, 0, 44, 256);
+  crCtx.fillRect(176, 0, 44, 256);
+  crCtx.fillRect(0, 36, 256, 44);
+  crCtx.fillRect(0, 176, 256, 44);
+  crCtx.fillStyle = '#181b21';
+  crCtx.beginPath();
+  crCtx.ellipse(112, 140, 26, 18, 0.3, 0, Math.PI * 2);
+  crCtx.fill();
+
+  // Flush stamped cast-iron WASA manhole cover in center square
+  crCtx.fillStyle = '#2d333d';
+  crCtx.beginPath();
+  crCtx.arc(178, 176, 12, 0, Math.PI * 2);
+  crCtx.fill();
+  crCtx.strokeStyle = '#14181f';
+  crCtx.lineWidth = 2;
+  crCtx.stroke();
+  crCtx.strokeStyle = '#3f4754';
+  crCtx.lineWidth = 1;
+  crCtx.beginPath();
+  crCtx.arc(178, 176, 8, 0, Math.PI * 2);
+  crCtx.stroke();
+
+  // Authentic cold-mix bitumen repair patches, tar joint seams + hairline tarmac cracks
+  rCtx.fillStyle = '#171a20';
   rCtx.beginPath();
   rCtx.ellipse(134, 245, 44, 28, 0.18, 0, Math.PI * 2);
   rCtx.fill();
   rCtx.beginPath();
   rCtx.ellipse(386, 98, 34, 22, -0.25, 0, Math.PI * 2);
   rCtx.fill();
-  rbCtx.fillStyle = '#545454';
+  rCtx.strokeStyle = 'rgba(10, 12, 16, 0.72)';
+  rCtx.lineWidth = 3;
+  rCtx.beginPath();
+  rCtx.moveTo(16, 178);
+  rCtx.lineTo(240, 182);
+  rCtx.moveTo(272, 340);
+  rCtx.lineTo(492, 336);
+  rCtx.stroke();
+  rbCtx.fillStyle = '#525252';
   rbCtx.beginPath();
   rbCtx.ellipse(67, 122, 22, 14, 0.18, 0, Math.PI * 2);
   rbCtx.fill();
 
-  rCtx.strokeStyle = '#12151a';
+  rCtx.strokeStyle = '#111418';
   rCtx.lineWidth = 2;
   rCtx.beginPath();
   rCtx.moveTo(96, 365);
@@ -162,46 +221,50 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   rCtx.lineTo(392, 326);
   rCtx.stroke();
 
-  // Slightly weathered White curb edge lines
-  rCtx.fillStyle = '#e2e8f0';
+  // Weathered cream-white curb edge lines
+  rCtx.fillStyle = '#d4d0c5';
   rCtx.fillRect(18, 0, 7, 512);
   rCtx.fillRect(487, 0, 7, 512);
 
-  // 4-Lane Dashed White Carriageway Lane Dividers (splits each 2-lane side cleanly!)
+  // 4-Lane Dashed Weathered White Carriageway Lane Dividers
   for (let y = 16; y < 512; y += 128) {
-    rCtx.fillStyle = '#f1f5f9';
+    rCtx.fillStyle = '#dcd9cf';
     rCtx.fillRect(126, y, 8, 68);
     rCtx.fillRect(378, y, 8, 68);
   }
 
-  // Solid Double Yellow Center Median Lines framing the center road divider
-  rCtx.fillStyle = '#eab308';
+  // Solid Double Dhaka Mustard-Yellow Center Median Lines
+  rCtx.fillStyle = '#c89219';
   rCtx.fillRect(243, 0, 7, 512);
   rCtx.fillRect(262, 0, 7, 512);
 
   const asphalt = finalizeColorTexture(roadCanvas, maxAnisotropy, 1, 8);
+  const centerAsphalt = finalizeColorTexture(centerRoadCanvas, maxAnisotropy, 2, 2);
   const asphaltBump = finalizeDataTexture(roadBumpCanvas, maxAnisotropy, 1, 8);
-  allTextures.push(asphalt, asphaltBump);
+  allTextures.push(asphalt, centerAsphalt, asphaltBump);
 
-  // 2. Dhaka Yellow & Black Striped Curb with bottom road grime
+  // 2. Dhaka Weathered Mustard-Ochre & Soot-Charcoal Striped Curb with bottom road grime
   const curbCanvas = document.createElement('canvas');
   curbCanvas.width = 256;
   curbCanvas.height = 256;
   const cCtx = curbCanvas.getContext('2d')!;
   for (let y = 0; y < 256; y += 64) {
-    cCtx.fillStyle = (y / 64) % 2 === 0 ? '#eab308' : '#18181b';
+    cCtx.fillStyle = (y / 64) % 2 === 0 ? '#c88d1c' : '#26282c';
     cCtx.fillRect(0, y, 256, 64);
-    cCtx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-    cCtx.fillRect(0, y + 60, 256, 4);
+    cCtx.fillStyle = 'rgba(15, 18, 22, 0.28)';
+    cCtx.fillRect(0, y + 59, 256, 5);
   }
-  cCtx.fillStyle = 'rgba(255,255,255,0.12)';
-  cCtx.fillRect(0, 0, 28, 256);
-  cCtx.fillStyle = 'rgba(120, 95, 65, 0.32)';
-  cCtx.fillRect(216, 0, 40, 256);
+  // Concrete grain & tire scuff weathering along curb face
+  for (let i = 0; i < 240; i++) {
+    cCtx.fillStyle = i % 2 === 0 ? 'rgba(40, 35, 28, 0.2)' : 'rgba(220, 210, 190, 0.12)';
+    cCtx.fillRect((i * 47) % 254, (i * 73) % 254, 4, 3);
+  }
+  cCtx.fillStyle = 'rgba(105, 86, 62, 0.44)';
+  cCtx.fillRect(208, 0, 48, 256);
   const curb = finalizeColorTexture(curbCanvas, maxAnisotropy, 1, 24);
   allTextures.push(curb);
 
-  // 3. Authentic Dhaka City Corporation (DSCC/DNCC) Red-Ochre & Concrete Interlocking Footpath Pavers + Drainage Grates
+  // 3. Authentic Dhaka City Corporation (DSCC/DNCC) Red-Oxide Terracotta & Aged Concrete Pavers + Grates
   const swCanvas = document.createElement('canvas');
   swCanvas.width = 256;
   swCanvas.height = 256;
@@ -211,12 +274,12 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   swBumpCanvas.height = 256;
   const swbCtx = swBumpCanvas.getContext('2d')!;
 
-  swCtx.fillStyle = '#525b66'; // Dark mortar grout
+  swCtx.fillStyle = '#484d54'; // Weathered mortar grout
   swCtx.fillRect(0, 0, 256, 256);
   swbCtx.fillStyle = '#383838';
   swbCtx.fillRect(0, 0, 256, 256);
 
-  // Interlocking Dhaka red terracotta & concrete brick tiles
+  // Interlocking Dhaka red-oxide brick & weathered cement tiles
   const rows = 8;
   const cols = 4;
   const tileW = 256 / cols;
@@ -229,10 +292,10 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       const isTerracotta = (r + c) % 3 === 0 || (r * 2 + c) % 5 === 0;
       const isWarmGrey = (r + c) % 2 === 0;
       swCtx.fillStyle = isTerracotta
-        ? (r % 2 === 0 ? '#a84432' : '#943a2b')
+        ? (r % 2 === 0 ? '#913c2c' : '#7e3325')
         : isWarmGrey
-          ? '#7c8591'
-          : '#8d949e';
+          ? '#737980'
+          : '#84888e';
       swCtx.fillRect(tx + 2, ty + 2, tileW - 4, tileH - 4);
 
       swbCtx.fillStyle = '#c8c8c8';
@@ -240,29 +303,32 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     }
   }
 
-  // Tactile yellow pedestrian guidance strip along footpath edge
-  swCtx.fillStyle = '#d99b18';
+  // Tactile mustard-ochre pedestrian guidance strip along footpath edge
+  swCtx.fillStyle = '#c4891a';
   swCtx.fillRect(10, 0, 18, 256);
-  swCtx.fillStyle = '#b57b0e';
+  swCtx.fillStyle = '#9c6b12';
   for (let y = 4; y < 256; y += 16) {
     swCtx.fillRect(13, y, 12, 8);
   }
 
-  // Iron WASA storm-drain grate inset into paver tile
-  swCtx.fillStyle = '#1f2937';
+  // Cast-iron WASA storm-drain grate inset into paver tile
+  swCtx.fillStyle = '#252b34';
   swCtx.fillRect(172, 92, 48, 52);
-  swCtx.fillStyle = '#090d14';
+  swCtx.fillStyle = '#0e1217';
   for (let gx = 178; gx <= 212; gx += 8) {
     swCtx.fillRect(gx, 98, 4, 40);
   }
   swbCtx.fillStyle = '#242424';
   swbCtx.fillRect(172, 92, 48, 52);
 
-  // Subtle Dhaka dust & weathered footfall speckles
-  for (let i = 0; i < 320; i++) {
-    const shade = 80 + ((i * 19) % 45);
-    swCtx.fillStyle = `rgba(${shade}, ${shade - 4}, ${shade - 10}, 0.25)`;
-    swCtx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+  // Subtle Dhaka dust, monsoon moss tint & footfall patina
+  for (let i = 0; i < 360; i++) {
+    const shade = 72 + ((i * 19) % 42);
+    swCtx.fillStyle =
+      i % 9 === 0
+        ? 'rgba(52, 74, 48, 0.22)'
+        : `rgba(${shade}, ${shade - 4}, ${shade - 10}, 0.26)`;
+    swCtx.fillRect((i * 53) % 254, (i * 97) % 254, 3, 3);
   }
 
   const sidewalk = finalizeColorTexture(swCanvas, maxAnisotropy, 2, 28);
@@ -295,7 +361,42 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     aCtx.lineWidth = 8;
     aCtx.strokeRect(36, 36, 440, 440);
 
+    // Ornate Dhaka vinyl-stitching quilted diamond pattern + brass border rivets
+    aCtx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    aCtx.lineWidth = 2;
+    for (let d = -512; d < 512; d += 64) {
+      aCtx.beginPath();
+      aCtx.moveTo(d, 0);
+      aCtx.lineTo(d + 512, 512);
+      aCtx.stroke();
+      aCtx.beginPath();
+      aCtx.moveTo(d + 512, 0);
+      aCtx.lineTo(d, 512);
+      aCtx.stroke();
+    }
+    aCtx.fillStyle = '#fef08a';
+    for (let b = 48; b <= 464; b += 52) {
+      [28, 484].forEach((edge) => {
+        aCtx.beginPath();
+        aCtx.arc(b, edge, 5, 0, Math.PI * 2);
+        aCtx.arc(edge, b, 5, 0, Math.PI * 2);
+        aCtx.fill();
+      });
+    }
+
     const drawFlower = (cx: number, cy: number, r: number) => {
+      // Dark green folk-art leaf halo behind flower
+      aCtx.fillStyle = '#065f46';
+      for (let l = 0; l < 8; l++) {
+        const ang = (l * Math.PI) / 4 + Math.PI / 8;
+        aCtx.save();
+        aCtx.translate(cx + Math.cos(ang) * r * 0.72, cy + Math.sin(ang) * r * 0.72);
+        aCtx.rotate(ang);
+        aCtx.beginPath();
+        aCtx.ellipse(0, 0, r * 0.34, r * 0.16, 0, 0, Math.PI * 2);
+        aCtx.fill();
+        aCtx.restore();
+      }
       for (let p = 0; p < 8; p++) {
         const ang = (p * Math.PI) / 4;
         aCtx.save();
@@ -311,36 +412,57 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
       aCtx.beginPath();
       aCtx.arc(cx, cy, r * 0.26, 0, Math.PI * 2);
       aCtx.fill();
+      aCtx.fillStyle = '#dc2626';
+      aCtx.beginPath();
+      aCtx.arc(cx, cy, r * 0.12, 0, Math.PI * 2);
+      aCtx.fill();
     };
-    drawFlower(256, 256, 95);
-    drawFlower(115, 115, 48);
-    drawFlower(397, 115, 48);
-    drawFlower(115, 397, 48);
-    drawFlower(397, 397, 48);
+    drawFlower(256, 256, 98);
+    drawFlower(115, 115, 50);
+    drawFlower(397, 115, 50);
+    drawFlower(115, 397, 50);
+    drawFlower(397, 397, 50);
     const tex = finalizeColorTexture(artCanvas, maxAnisotropy);
     allTextures.push(tex);
     return tex;
   });
   const rickshawArt = rickshawHoodVariants[0];
 
-  // 5. Rear Rickshaw Plate ("মায়ের দোয়া পরিবহন")
+  // 5. Rear Rickshaw Tin Art Plate ("মায়ের দোয়া পরিবহন · ঢাকা মেট্রো")
   const rearCanvas = document.createElement('canvas');
   rearCanvas.width = 512;
   rearCanvas.height = 256;
   const rrCtx = rearCanvas.getContext('2d')!;
-  rrCtx.fillStyle = '#0f766e';
+  const rrGrad = rrCtx.createLinearGradient(0, 0, 0, 256);
+  rrGrad.addColorStop(0, '#0f766e');
+  rrGrad.addColorStop(1, '#115e59');
+  rrCtx.fillStyle = rrGrad;
   rrCtx.fillRect(0, 0, 512, 256);
   rrCtx.strokeStyle = '#facc15';
   rrCtx.lineWidth = 14;
   rrCtx.strokeRect(12, 12, 488, 232);
+  rrCtx.strokeStyle = '#fb7185';
+  rrCtx.lineWidth = 4;
+  rrCtx.strokeRect(24, 24, 464, 208);
+  // Decorative corner lotus rosettes
+  [[46, 46], [466, 46], [46, 210], [466, 210]].forEach(([rx, ry]) => {
+    rrCtx.fillStyle = '#f43f5e';
+    rrCtx.beginPath();
+    rrCtx.arc(rx, ry, 13, 0, Math.PI * 2);
+    rrCtx.fill();
+    rrCtx.fillStyle = '#fef08a';
+    rrCtx.beginPath();
+    rrCtx.arc(rx, ry, 6, 0, Math.PI * 2);
+    rrCtx.fill();
+  });
   rrCtx.fillStyle = '#fef08a';
-  rrCtx.font = 'bold 54px "Hind Siliguri", sans-serif';
+  rrCtx.font = 'bold 50px "Hind Siliguri", sans-serif';
   rrCtx.textAlign = 'center';
   rrCtx.textBaseline = 'middle';
-  rrCtx.fillText('মায়ের দোয়া পরিবহন', 256, 108);
+  rrCtx.fillText('মায়ের দোয়া পরিবহন', 256, 106);
   rrCtx.fillStyle = '#ffffff';
-  rrCtx.font = 'bold 30px "Hind Siliguri", sans-serif';
-  rrCtx.fillText('পুরান ঢাকা এক্সপ্রেস', 256, 174);
+  rrCtx.font = 'bold 28px "Hind Siliguri", sans-serif';
+  rrCtx.fillText('সমগ্র ঢাকা সিটি সার্ভিস', 256, 174);
   const rickshawRearArt = finalizeColorTexture(rearCanvas, maxAnisotropy);
   allTextures.push(rickshawRearArt);
 
@@ -358,36 +480,46 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   const contactShadow = finalizeColorTexture(shCanvas, maxAnisotropy);
   allTextures.push(contactShadow);
 
-  // 7. Corrugated Tin for Stalls & Roofs
+  // 7. Weathered Galvanized Corrugated Tin (ঢেউটিন — realistic zinc patina & rust streaks)
   const tinCanvas = document.createElement('canvas');
   tinCanvas.width = 256;
   tinCanvas.height = 256;
   const tCtx = tinCanvas.getContext('2d')!;
   for (let x = 0; x < 256; x += 16) {
     const g = tCtx.createLinearGradient(x, 0, x + 16, 0);
-    g.addColorStop(0, '#94a3b8');
-    g.addColorStop(0.5, '#e2e8f0');
-    g.addColorStop(1, '#64748b');
+    g.addColorStop(0, '#5a6370');
+    g.addColorStop(0.5, '#9ea7b3');
+    g.addColorStop(1, '#474f59');
     tCtx.fillStyle = g;
     tCtx.fillRect(x, 0, 16, 256);
   }
-  tCtx.fillStyle = 'rgba(180, 83, 9, 0.25)';
-  tCtx.fillRect(24, 30, 75, 45);
-  tCtx.fillRect(140, 160, 80, 50);
+  for (let y = 0; y < 256; y += 8) {
+    for (let x = 0; x < 256; x += 16) {
+      if (((x * 13 + y * 7) % 19) < 3) {
+        tCtx.fillStyle = 'rgba(116, 54, 22, 0.28)';
+        tCtx.fillRect(x + 2, y, 11, 14);
+      }
+    }
+  }
+  tCtx.fillStyle = 'rgba(110, 48, 18, 0.34)';
+  tCtx.fillRect(20, 26, 78, 48);
+  tCtx.fillRect(142, 152, 84, 54);
+  tCtx.fillStyle = 'rgba(82, 36, 14, 0.28)';
+  tCtx.fillRect(96, 98, 46, 86);
   const corrugatedTin = finalizeColorTexture(tinCanvas, maxAnisotropy, 2, 1);
   allTextures.push(corrugatedTin);
 
-  // 8. Authentic Dhaka Building Facade Textures (7 regional finishes with window grilles & weathered plaster)
+  // 8. Authentic Dhaka Building Facade Textures (7 architectural concrete/brick finishes with rainwater drip streaks & real glass)
   const facadePalettes = [
-    { wall: '#d6c6af', trim: '#7c2d12', lit: '#fef3c7', dark: '#27303f', grill: true },   // Warm sandstone plaster + brown trim
-    { wall: '#cbd5e1', trim: '#0f766e', lit: '#e0f2fe', dark: '#1e293b', grill: true },   // Cool ash concrete + teal bands
-    { wall: '#e2a37e', trim: '#9a3412', lit: '#fef08a', dark: '#292524', grill: true },   // Old Dhaka terracotta peach
-    { wall: '#e7e5e4', trim: '#1e40af', lit: '#dbeafe', dark: '#172554', grill: false },  // Modern Dhanmondi ivory-blue
-    { wall: '#d4b483', trim: '#57534e', lit: '#fef9c3', dark: '#1c1917', grill: true },   // Ochre commercial facade
-    { wall: '#b8d0cb', trim: '#065f46', lit: '#dcfce7', dark: '#14332a', grill: false },  // Mint mosaic tile tower
-    { wall: '#b97a63', trim: '#7f1d1d', lit: '#fed7aa', dark: '#2d1b18', grill: true },   // Weathered brick-plaster flat
+    { wall: '#c4b6a0', trim: '#632917', lit: '#b5a073', dark: '#1e252e', grill: true },   // Weathered sandstone concrete
+    { wall: '#aeb7c0', trim: '#114d48', lit: '#9fb3c2', dark: '#18212b', grill: true },   // Ash RCC concrete + muted teal
+    { wall: '#bd8a6e', trim: '#6e2816', lit: '#b89f72', dark: '#241e1c', grill: true },   // Old Dhaka dusty terracotta
+    { wall: '#ccc8be', trim: '#1d3664', lit: '#a4b5c7', dark: '#162038', grill: false },  // Aged limestone & navy
+    { wall: '#b89d74', trim: '#4b463f', lit: '#b5a980', dark: '#1a1815', grill: true },   // Earthy ochre commercial plaster
+    { wall: '#99aea8', trim: '#0d4534', lit: '#9fb8a7', dark: '#142620', grill: false },  // Weathered seafoam concrete
+    { wall: '#9f6a56', trim: '#5e1b1b', lit: '#b39578', dark: '#231715', grill: true },   // Burnt sienna plaster flat
   ];
-  const buildingWindows = facadePalettes.map((pal) => {
+  const buildingWindows = facadePalettes.map((pal, pIdx) => {
     const bCanvas = document.createElement('canvas');
     bCanvas.width = 256;
     bCanvas.height = 512;
@@ -395,26 +527,76 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     bCtx.fillStyle = pal.wall;
     bCtx.fillRect(0, 0, 256, 512);
 
-    // Subtle rain-streak weathering at slab edges
+    // Subtle concrete & plaster mottling (monsoon dampness + fine surface grain)
+    for (let gy = 0; gy < 512; gy += 16) {
+      for (let gx = 0; gx < 256; gx += 16) {
+        const h = (gx * 37 + gy * 19 + pIdx * 53) % 23;
+        if (h < 6) {
+          bCtx.fillStyle = 'rgba(20, 22, 26, 0.05)';
+          bCtx.fillRect(gx, gy, 18, 16);
+        } else if (h > 18) {
+          bCtx.fillStyle = 'rgba(255, 250, 240, 0.04)';
+          bCtx.fillRect(gx, gy, 14, 14);
+        }
+      }
+    }
+
+    // Monsoon soot & slab cornice drip bands
     for (let y = 0; y < 512; y += 128) {
-      bCtx.fillStyle = 'rgba(30, 41, 59, 0.14)';
-      bCtx.fillRect(0, y + 10, 256, 10);
+      const sootGrad = bCtx.createLinearGradient(0, y + 10, 0, y + 36);
+      sootGrad.addColorStop(0, 'rgba(20, 24, 30, 0.28)');
+      sootGrad.addColorStop(1, 'rgba(20, 24, 30, 0)');
+      bCtx.fillStyle = sootGrad;
+      bCtx.fillRect(0, y + 10, 256, 26);
+
       bCtx.fillStyle = pal.trim;
       bCtx.fillRect(0, y, 256, 10);
 
       for (let col = 0; col < 3; col++) {
         const wx = 22 + col * 78;
         const wy = y + 26;
-        const isLit = (y + col * 37) % 4 === 0;
-        bCtx.fillStyle = isLit ? pal.lit : pal.dark;
+        const isLit = (y + col * 37 + pIdx * 11) % 7 === 0;
+
+        // Vertical rainwater / AC condensate streaks beneath each window sill
+        const dripGrad = bCtx.createLinearGradient(0, wy + 72, 0, wy + 108);
+        dripGrad.addColorStop(0, 'rgba(24, 28, 32, 0.22)');
+        dripGrad.addColorStop(1, 'rgba(24, 28, 32, 0)');
+        bCtx.fillStyle = dripGrad;
+        bCtx.fillRect(wx + 4, wy + 72, 10, 32);
+        bCtx.fillRect(wx + 36, wy + 72, 12, 28);
+
+        // Outer recessed concrete lintel & sill shadow
+        bCtx.fillStyle = 'rgba(12, 16, 22, 0.42)';
+        bCtx.fillRect(wx - 4, wy - 5, 60, 80);
+
+        // Glass gradient (subtle sky reflection top -> deep interior bottom, zero bright bloom!)
+        const wGrad = bCtx.createLinearGradient(wx, wy, wx, wy + 72);
+        wGrad.addColorStop(0, isLit ? '#cbb889' : '#2d3f50');
+        wGrad.addColorStop(0.55, isLit ? pal.lit : pal.dark);
+        wGrad.addColorStop(1, isLit ? '#8a7448' : '#0f1620');
+        bCtx.fillStyle = wGrad;
         bCtx.fillRect(wx, wy, 52, 72);
+
+        // Subtle mullion shadow & faint glass reflection
+        bCtx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        bCtx.beginPath();
+        bCtx.moveTo(wx + 4, wy + 4);
+        bCtx.lineTo(wx + 22, wy + 4);
+        bCtx.lineTo(wx + 8, wy + 50);
+        bCtx.lineTo(wx + 4, wy + 50);
+        bCtx.closePath();
+        bCtx.fill();
+
         bCtx.strokeStyle = pal.trim;
         bCtx.lineWidth = 3;
         bCtx.strokeRect(wx, wy, 52, 72);
+        bCtx.fillStyle = pal.trim;
+        bCtx.fillRect(wx - 3, wy + 34, 58, 4);
+        bCtx.fillRect(wx - 5, wy + 71, 62, 5); // Protruding concrete sill
 
-        // Dhaka-style iron security grill bars
+        // Dhaka-style dark wrought-iron security grill bars
         if (pal.grill) {
-          bCtx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+          bCtx.strokeStyle = 'rgba(15, 18, 22, 0.68)';
           bCtx.lineWidth = 2;
           for (let gx = wx + 13; gx < wx + 50; gx += 13) {
             bCtx.beginPath();
@@ -430,43 +612,48 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     return tex;
   });
 
-  // 8B. Ground-Floor Dhaka Shuttered Shopfront Arcades (Rolling steel shutters + signage strip)
+  // 8B. Ground-Floor Dhaka Shuttered Shopfront Arcades (Weathered steel shutters + realistic weathered fascia)
   const shopGroundDefs = [
-    { top: '#14532d', title: 'বিসমিল্লাহ ফার্মেসি ও সার্জিক্যাল', shutter: '#64748b', accent: '#facc15' },
-    { top: '#991b1b', title: 'মায়ের দোয়া টেইলার্স এন্ড ফ্যাশন', shutter: '#71717a', accent: '#fef08a' },
-    { top: '#1e3a8a', title: 'ঢাকা হার্ডওয়্যার ও ইলেকট্রিক মার্ট', shutter: '#475569', accent: '#38bdf8' },
+    { top: '#134627', title: 'বিসমিল্লাহ ফার্মেসি ও সার্জিক্যাল', shutter: '#586270', accent: '#c9a628' },
+    { top: '#7f1a1a', title: 'মায়ের দোয়া টেইলার্স এন্ড ফ্যাশন', shutter: '#62626b', accent: '#d9c470' },
+    { top: '#19316e', title: 'ঢাকা হার্ডওয়্যার ও ইলেকট্রিক মার্ট', shutter: '#414c59', accent: '#629bc2' },
   ];
   const dhakaShopfrontGround = shopGroundDefs.map((sg) => {
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 192;
     const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#334155';
+    ctx.fillStyle = '#2b3542';
     ctx.fillRect(0, 0, 512, 192);
 
-    // Top signboard fascia
+    // Top signboard fascia (auto-fitted so Bengali shop names never clip edges)
     ctx.fillStyle = sg.top;
     ctx.fillRect(8, 8, 496, 48);
     ctx.strokeStyle = sg.accent;
     ctx.lineWidth = 3;
     ctx.strokeRect(10, 10, 492, 44);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 26px "Hind Siliguri", sans-serif';
+    ctx.fillStyle = '#e8eaed';
     ctx.textAlign = 'center';
-    ctx.fillText(sg.title, 256, 40);
+    let sgPx = 25;
+    ctx.font = `bold ${sgPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (sgPx > 16 && ctx.measureText(sg.title).width > 466) {
+      sgPx -= 1;
+      ctx.font = `bold ${sgPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(sg.title, 256, 40, 466);
 
-    // 3 rolling steel corrugated shutters
+    // 3 weathered rolling steel corrugated shutters
     for (let s = 0; s < 3; s++) {
       const sx = 18 + s * 164;
-      ctx.fillStyle = s === 1 ? '#1e293b' : sg.shutter; // Middle bay half open / lit shop interior
+      ctx.fillStyle = s === 1 ? '#18212b' : sg.shutter;
       ctx.fillRect(sx, 64, 148, 120);
       if (s === 1) {
-        ctx.fillStyle = '#fef3c7';
+        ctx.fillStyle = '#b8a982';
         ctx.fillRect(sx + 8, 102, 132, 78);
         ctx.fillStyle = sg.shutter;
         ctx.fillRect(sx, 64, 148, 38);
       }
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle = '#182029';
       ctx.lineWidth = 2;
       const limitY = s === 1 ? 102 : 182;
       for (let ry = 72; ry < limitY; ry += 8) {
@@ -475,6 +662,12 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
         ctx.lineTo(sx + 148, ry);
         ctx.stroke();
       }
+      // Rust & ground splash grime near bottom of shutter
+      const grime = ctx.createLinearGradient(0, 148, 0, 184);
+      grime.addColorStop(0, 'rgba(30, 24, 18, 0)');
+      grime.addColorStop(1, 'rgba(30, 24, 18, 0.42)');
+      ctx.fillStyle = grime;
+      ctx.fillRect(sx, 148, 148, 36);
     }
     const tex = finalizeColorTexture(c, maxAnisotropy);
     allTextures.push(tex);
@@ -524,10 +717,10 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   busCtx.fillStyle = '#facc15';
   busCtx.fillRect(0, 75, 512, 10);
   busCtx.fillStyle = '#ffffff';
-  busCtx.font = 'bold 36px "Hind Siliguri", sans-serif';
+  busCtx.font = 'bold 32px "Hind Siliguri", sans-serif';
   busCtx.textAlign = 'center';
   busCtx.textBaseline = 'middle';
-  busCtx.fillText('মিরপুর ➔ সদরঘাট সুপার এক্সপ্রেস', 256, 42);
+  busCtx.fillText('মিরপুর ১০ ➔ ফার্মগেট ➔ মতিঝিল ➔ সদরঘাট', 256, 42);
   const busBanner = finalizeColorTexture(busCanvas, maxAnisotropy);
   allTextures.push(busBanner);
 
@@ -1044,26 +1237,36 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   brickCanvas.width = 512;
   brickCanvas.height = 512;
   const brCtx = brickCanvas.getContext('2d')!;
-  // Weathered terracotta brick base
-  brCtx.fillStyle = '#7c2d12';
+  // Lime-sand mortar bed
+  brCtx.fillStyle = '#5c5247';
   brCtx.fillRect(0, 0, 512, 512);
 
-  // Brick rows with mortar
-  brCtx.fillStyle = '#9a3412';
-  for (let y = 0; y < 512; y += 24) {
-    const offset = (y / 24) % 2 === 0 ? 0 : 32;
-    for (let x = -32; x < 544; x += 64) {
-      brCtx.fillStyle = (x + y) % 3 === 0 ? '#b45309' : (x + y) % 5 === 0 ? '#6b21a8' : '#9a3412';
-      brCtx.fillRect(x + offset + 2, y + 2, 60, 20);
+  // Authentic burnt-clay Bengali brick courses with natural firing variation
+  const brickShades = ['#7c2d12', '#8f391b', '#6d2511', '#9c4324', '#632110', '#843118'];
+  for (let row = 0, y = 0; y < 512; y += 22, row++) {
+    const offset = row % 2 === 0 ? 0 : 28;
+    for (let col = 0, x = -28; x < 540; x += 56, col++) {
+      const shadeIdx = (row * 7 + col * 11) % brickShades.length;
+      brCtx.fillStyle = brickShades[shadeIdx];
+      brCtx.fillRect(x + offset + 2, y + 2, 52, 18);
+      brCtx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+      brCtx.fillRect(x + offset + 2, y + 17, 52, 3);
     }
   }
-  // Plaster peeling patches
-  brCtx.fillStyle = 'rgba(214, 211, 209, 0.45)';
+  // Monsoon dampness & moss-soot weathering near bottom
+  const brickDamp = brCtx.createLinearGradient(0, 380, 0, 512);
+  brickDamp.addColorStop(0, 'rgba(20, 26, 20, 0)');
+  brickDamp.addColorStop(1, 'rgba(20, 26, 20, 0.42)');
+  brCtx.fillStyle = brickDamp;
+  brCtx.fillRect(0, 380, 512, 132);
+
+  // Aged lime-plaster spalling patches
+  brCtx.fillStyle = 'rgba(186, 178, 165, 0.42)';
   brCtx.beginPath();
-  brCtx.ellipse(140, 180, 80, 50, 0.3, 0, Math.PI * 2);
+  brCtx.ellipse(140, 180, 74, 44, 0.3, 0, Math.PI * 2);
   brCtx.fill();
   brCtx.beginPath();
-  brCtx.ellipse(360, 340, 95, 60, -0.2, 0, Math.PI * 2);
+  brCtx.ellipse(360, 340, 88, 52, -0.2, 0, Math.PI * 2);
   brCtx.fill();
 
   // Vintage Purana Dhaka arched wooden shutters & wrought iron grills
@@ -1270,6 +1473,19 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   );
   kaderFace.colorSpace = THREE.SRGBColorSpace;
   allTextures.push(kaderFace);
+
+  // 19b. FIRST BUILDING STARTING ELECTION BILLBOARD BANNER ("মগা মার্কায় ভোট দিন")
+  const startElectionBanner = texLoader.load(
+    '/assets/aistudio/WhatsApp_Image_2026-12-01_at_4.56.36_PM_7fc35c91.jpeg',
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAnisotropy;
+      tex.needsUpdate = true;
+    }
+  );
+  startElectionBanner.colorSpace = THREE.SRGBColorSpace;
+  startElectionBanner.anisotropy = maxAnisotropy;
+  allTextures.push(startElectionBanner);
 
   // 20. DHAKA ZEBRA CROSSING & STOP LINE ("জেব্রা ক্রসিং ও স্টপ লাইন")
   const zebraCanvas = document.createElement('canvas');
@@ -1903,18 +2119,29 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     ctx.fillText(b.badge, 106, 48);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 36px "Hind Siliguri", sans-serif';
-    ctx.fillText(b.headline, 256, 118);
+    ctx.textAlign = 'center';
+    let bHeadPx = 35;
+    ctx.font = `bold ${bHeadPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (bHeadPx > 22 && ctx.measureText(b.headline).width > 456) {
+      bHeadPx -= 1;
+      ctx.font = `bold ${bHeadPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(b.headline, 256, 118, 456);
 
     ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 21px "Hind Siliguri", sans-serif';
-    ctx.fillText(b.sub, 256, 168);
+    let bSubPx = 21;
+    ctx.font = `bold ${bSubPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (bSubPx > 14 && ctx.measureText(b.sub).width > 460) {
+      bSubPx -= 1;
+      ctx.font = `bold ${bSubPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(b.sub, 256, 168, 460);
 
     ctx.fillStyle = 'rgba(15,23,42,0.72)';
     ctx.fillRect(28, 194, 456, 36);
     ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 17px "Hind Siliguri", sans-serif';
-    ctx.fillText(b.tag, 256, 218);
+    ctx.font = 'bold 17px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    ctx.fillText(b.tag, 256, 218, 440);
 
     const tex = finalizeColorTexture(can, maxAnisotropy, 1, 1);
     allTextures.push(tex);
@@ -1941,19 +2168,19 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     ctx.fillStyle = vb.accent;
     ctx.font = 'bold 28px "Hind Siliguri", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(vb.t1, 96, 108);
+    ctx.fillText(vb.t1, 96, 108, 162);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 24px "Hind Siliguri", sans-serif';
-    ctx.fillText(vb.t2, 96, 196);
+    ctx.fillText(vb.t2, 96, 196, 162);
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 22px "Hind Siliguri", sans-serif';
-    ctx.fillText(vb.t3, 96, 282);
+    ctx.fillText(vb.t3, 96, 282, 162);
     const tex = finalizeColorTexture(can, maxAnisotropy, 1, 1);
     allTextures.push(tex);
     return tex;
   });
 
-  // 32. OPEN SHOP ILLUMINATED SIGNBOARDS (512x128)
+  // 32. OPEN SHOP SIGNBOARDS (768x160 crisp 4.8:1 aspect ratio, zero badge overlap or text clipping)
   const openShopDefs = [
     { bg: '#065f46', bar: '#22c55e', title: 'লাজ ফার্মা ও মেডিসিন কর্নার', sub: 'খোলা • ২৪ ঘণ্টা ওষুধ ও ফার্স্ট এইড' },
     { bg: '#7c2d12', bar: '#f59e0b', title: 'মায়ের দোয়া মুদি ও কনফেকশনারি', sub: 'খোলা • চাল ডাল বিস্কুট কোল্ড ড্রিঙ্কস' },
@@ -1962,31 +2189,308 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   ];
   const openShopSigns = openShopDefs.map((os) => {
     const can = document.createElement('canvas');
-    can.width = 512;
-    can.height = 128;
+    can.width = 768;
+    can.height = 160;
     const ctx = can.getContext('2d')!;
     ctx.fillStyle = os.bg;
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.fillStyle = os.bar;
-    ctx.fillRect(0, 0, 512, 16);
-    ctx.fillStyle = '#16a34a';
-    ctx.fillRect(14, 24, 92, 34);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 18px "Hind Siliguri", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('খোলা দোকান', 60, 47);
+    ctx.fillRect(0, 0, 768, 160);
 
+    // Top & outer frame border
+    ctx.fillStyle = os.bar;
+    ctx.fillRect(0, 0, 768, 14);
+    ctx.strokeStyle = os.bar;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 760, 152);
+
+    // Left "OPEN" status badge cleanly separated from shop title
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(18, 26, 128, 48);
+    ctx.strokeStyle = '#bbf7d0';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 26, 128, 48);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 28px "Hind Siliguri", sans-serif';
-    ctx.fillText(os.title, 305, 56);
+    ctx.font = 'bold 21px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('খোলা দোকান', 82, 51, 118);
+
+    // Auto-fitted main shop name safely inside right column (x = 162..748)
+    ctx.fillStyle = '#ffffff';
+    let titlePx = 36;
+    ctx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (titlePx > 22 && ctx.measureText(os.title).width > 570) {
+      titlePx -= 1;
+      ctx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(os.title, 456, 54, 570);
+
+    // Subtle divider bar
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(24, 92, 720, 2);
+
+    // Corner mounting bolt heads + subtle sun-weathering gradient for physical realism
+    ctx.fillStyle = '#cbd5e1';
+    [
+      [14, 18],
+      [754, 18],
+      [14, 142],
+      [754, 142],
+    ].forEach(([bx, by]) => {
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Bottom subtitle banner
     ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 19px "Hind Siliguri", sans-serif';
-    ctx.fillText(os.sub, 256, 102);
+    let subPx = 23;
+    ctx.font = `bold ${subPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (subPx > 16 && ctx.measureText(os.sub).width > 712) {
+      subPx -= 1;
+      ctx.font = `bold ${subPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(os.sub, 384, 124, 712);
+
+    const wGrad = ctx.createLinearGradient(0, 0, 0, 160);
+    wGrad.addColorStop(0, 'rgba(255,255,255,0.06)');
+    wGrad.addColorStop(0.65, 'rgba(0,0,0,0)');
+    wGrad.addColorStop(1, 'rgba(15,12,8,0.16)');
+    ctx.fillStyle = wGrad;
+    ctx.fillRect(0, 0, 768, 160);
 
     const tex = finalizeColorTexture(can, maxAnisotropy, 1, 1);
     allTextures.push(tex);
     return tex;
   });
+
+  // 32B. OPEN SHOP REALISTIC STOCKED INTERIOR WALL BACKDROPS (512x256)
+  const openShopInteriorDefs = [
+    { kind: 'pharmacy', wall: '#eef4f7', lowerWall: '#cbd5e1', accent: '#059669' },
+    { kind: 'mudi', wall: '#f5ebd6', lowerWall: '#d6c3a5', accent: '#d97706' },
+    { kind: 'recharge', wall: '#eff6ff', lowerWall: '#cbd5e1', accent: '#db2777' },
+    { kind: 'hotel', wall: '#f8f5ee', lowerWall: '#e2d9c8', accent: '#b91c1c' },
+  ];
+  const openShopInteriors = openShopInteriorDefs.map((def) => {
+    const can = document.createElement('canvas');
+    can.width = 512;
+    can.height = 256;
+    const ctx = can.getContext('2d')!;
+
+    // Upper painted wall + lower tiled wainscot dado
+    ctx.fillStyle = def.wall;
+    ctx.fillRect(0, 0, 512, 180);
+    ctx.fillStyle = def.lowerWall;
+    ctx.fillRect(0, 180, 512, 76);
+
+    // Subtle ceramic tile grid on lower wall (stronger on tea-hotel)
+    ctx.strokeStyle = def.kind === 'hotel' ? 'rgba(71, 85, 105, 0.28)' : 'rgba(15, 23, 42, 0.1)';
+    ctx.lineWidth = 1;
+    const tileStartY = def.kind === 'hotel' ? 60 : 180;
+    for (let ty = tileStartY; ty < 256; ty += 16) {
+      ctx.beginPath();
+      ctx.moveTo(0, ty);
+      ctx.lineTo(512, ty);
+      ctx.stroke();
+    }
+    for (let tx = 0; tx < 512; tx += 24) {
+      ctx.beginPath();
+      ctx.moveTo(tx, tileStartY);
+      ctx.lineTo(tx, 256);
+      ctx.stroke();
+    }
+
+    // Wall-mounted Round Dhaka Clock top-right
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(466, 36, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = def.accent;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(466, 36);
+    ctx.lineTo(466, 24);
+    ctx.moveTo(466, 36);
+    ctx.lineTo(476, 39);
+    ctx.stroke();
+
+    if (def.kind === 'pharmacy') {
+      // Neat green & white wooden medicine shelf compartments packed with strips & syrup bottles
+      ctx.fillStyle = '#065f46';
+      ctx.fillRect(24, 22, 396, 152);
+      ctx.fillStyle = '#f8fafc';
+      for (let r = 0; r < 4; r++) {
+        const sy = 30 + r * 36;
+        ctx.fillRect(32, sy, 380, 28);
+        for (let c = 0; c < 15; c++) {
+          const bx = 38 + c * 25;
+          const colors = ['#dc2626', '#2563eb', '#16a34a', '#f59e0b', '#0d9488'];
+          ctx.fillStyle = colors[(r * 3 + c) % colors.length];
+          ctx.fillRect(bx, sy + 5, 18, 20);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx + 3, sy + 8, 12, 5);
+        }
+        ctx.fillStyle = '#f8fafc';
+      }
+      // Red Cross medical certificate poster
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(436, 72, 60, 74);
+      ctx.strokeStyle = '#16a34a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(436, 72, 60, 74);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(462, 86, 8, 24);
+      ctx.fillRect(454, 94, 24, 8);
+    } else if (def.kind === 'mudi') {
+      // Packed grocery wooden shelves: oil bottles, biscuit jars, soft drinks & soap boxes
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(20, 20, 405, 158);
+      for (let r = 0; r < 4; r++) {
+        const sy = 28 + r * 38;
+        ctx.fillStyle = '#292524';
+        ctx.fillRect(26, sy, 392, 30);
+        for (let c = 0; c < 14; c++) {
+          const px = 32 + c * 27;
+          const jarCols = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#f97316', '#ec4899'];
+          ctx.fillStyle = jarCols[(r + c * 2) % jarCols.length];
+          ctx.fillRect(px, sy + 4, 20, 24);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px + 2, sy + 10, 16, 7);
+        }
+      }
+      // Wall calendar ("বৈশাখ ১৪৩৩")
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(442, 74, 52, 74);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(442, 74, 52, 22);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(448, 104, 40, 36);
+    } else if (def.kind === 'recharge') {
+      // Magenta & Navy Telecom / bKash / Nagad rate chart + phone accessories pegboard
+      ctx.fillStyle = '#e2136e';
+      ctx.fillRect(26, 22, 188, 148);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(30, 26, 180, 140);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px "Hind Siliguri", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('bKash · বিকাশ', 120, 62);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 16px "Hind Siliguri", sans-serif';
+      ctx.fillText('সেন্ড মানি • ক্যাশ আউট', 120, 96);
+      ctx.fillText('মোবাইল রিচার্জ · নগদ', 120, 126);
+
+      // Accessory pegboard & phone boxes
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(228, 22, 198, 148);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 6; c++) {
+          const cols = ['#38bdf8', '#facc15', '#ec4899', '#22c55e', '#f8fafc', '#fb923c'];
+          ctx.fillStyle = cols[(r + c) % cols.length];
+          ctx.fillRect(240 + c * 30, 34 + r * 44, 22, 34);
+        }
+      }
+    } else {
+      // Tea Hotel & Paratha Kitchen tiled wall + Blackboard Menu + Framed Scenery
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(26, 22, 232, 120);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(28, 24, 228, 116);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 22px "Hind Siliguri", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('আজকের মেনু · গরম নাস্তা', 142, 54);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 17px "Hind Siliguri", sans-serif';
+      ctx.fillText('স্পেশাল মালাই চা — ২০৳', 142, 86);
+      ctx.fillText('পরোটা · ডিম · সিঙ্গারা — ২৫৳', 142, 116);
+
+      // Steel hanging cup rack + wall shelf
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(276, 36, 150, 14);
+      for (let k = 0; k < 6; k++) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(284 + k * 23, 56, 16, 18);
+      }
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(276, 94, 150, 12);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(290, 74, 34, 20);
+      ctx.fillRect(344, 70, 40, 24);
+    }
+
+    // Subtle upper shadow under ceiling soffit
+    const topShad = ctx.createLinearGradient(0, 0, 0, 48);
+    topShad.addColorStop(0, 'rgba(15, 23, 42, 0.28)');
+    topShad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = topShad;
+    ctx.fillRect(0, 0, 512, 48);
+
+    const tex = finalizeColorTexture(can, maxAnisotropy, 1, 1);
+    allTextures.push(tex);
+    return tex;
+  });
+
+  // 32C. PROJECTING SIDE BLADE SIGNS FOR OPEN SHOPS (128x256)
+  const openShopBladeDefs = [
+    { bg: '#065f46', accent: '#4ade80', t1: 'খোলা', t2: 'ফার্মেসি', t3: '২৪ ঘণ্টা' },
+    { bg: '#92400e', accent: '#facc15', t1: 'মায়ের দোয়া', t2: 'মুদি স্টোর', t3: 'খোলা আছে' },
+    { bg: '#be185d', accent: '#fbcfe8', t1: 'বিকাশ', t2: 'নগদ · ফ্লেক্সি', t3: 'ক্যাশ আউট' },
+    { bg: '#991b1b', accent: '#fde047', t1: 'হাজী হোটেল', t2: 'মালাই চা', t3: 'গরম পরোটা' },
+  ];
+  const openShopBladeSigns = openShopBladeDefs.map((bd) => {
+    const can = document.createElement('canvas');
+    can.width = 128;
+    can.height = 256;
+    const ctx = can.getContext('2d')!;
+    ctx.fillStyle = bd.bg;
+    ctx.fillRect(0, 0, 128, 256);
+    ctx.strokeStyle = bd.accent;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(5, 5, 118, 246);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = bd.accent;
+    ctx.font = 'bold 24px "Hind Siliguri", sans-serif';
+    ctx.fillText(bd.t1, 64, 62, 108);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px "Hind Siliguri", sans-serif';
+    ctx.fillText(bd.t2, 64, 128, 108);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 20px "Hind Siliguri", sans-serif';
+    ctx.fillText(bd.t3, 64, 194, 108);
+    const tex = finalizeColorTexture(can, maxAnisotropy, 1, 1);
+    allTextures.push(tex);
+    return tex;
+  });
+
+  // 32D. CHECKERED DHAKA TERRAZZO / MOSAIC SHOP FLOOR TILES (256x256)
+  const ftCan = document.createElement('canvas');
+  ftCan.width = 256;
+  ftCan.height = 256;
+  const ftCtx = ftCan.getContext('2d')!;
+  const tileN = 4;
+  const tileSz = 256 / tileN;
+  for (let r = 0; r < tileN; r++) {
+    for (let c = 0; c < tileN; c++) {
+      ftCtx.fillStyle = (r + c) % 2 === 0 ? '#d8d4c8' : '#b8b2a4';
+      ftCtx.fillRect(c * tileSz, r * tileSz, tileSz, tileSz);
+      ftCtx.strokeStyle = 'rgba(71, 85, 105, 0.32)';
+      ftCtx.lineWidth = 2;
+      ftCtx.strokeRect(c * tileSz, r * tileSz, tileSz, tileSz);
+    }
+  }
+  // Subtle terrazzo speckles & foot traffic grime
+  for (let i = 0; i < 160; i++) {
+    ftCtx.fillStyle = i % 2 === 0 ? 'rgba(60,55,48,0.16)' : 'rgba(255,255,255,0.18)';
+    ftCtx.fillRect((i * 73) % 254, (i * 137) % 254, 3, 3);
+  }
+  const shopFloorTiles = finalizeColorTexture(ftCan, maxAnisotropy, 3, 2);
+  allTextures.push(shopFloorTiles);
 
   // 33. DHAKA ELECTION POSTERS ("নির্বাচনী পোস্টার ও মার্কা") (256x384)
   const drawCandidateSilhouette = (
@@ -2377,6 +2881,13 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     ['পা ভেঙে দিলি রে শালা!', '#b91c1c', 'চিৎকার!'],
     ['কই থিকা আইছে আবাল!', '#9f1239', 'ক্ষিপ্ত জনতা'],
     ['চশমা পরে গাড়ি চালা!', '#d97706', 'সাবধান!'],
+    ['ওয়াসার গর্তে পা গেলো রে!', '#ea580c', 'রাস্তা খোঁড়াখুঁড়ি'],
+    ['রাস্তায় বালু রাখসে ক্যান?!', '#d97706', 'পথচারী বিরক্ত'],
+    ['খোলা ম্যানহোল! সাবধান রে!', '#b91c1c', 'বিপদজনক গর্ত'],
+    ['গরম ফুচকা-টক রেডি মামা!', '#059669', 'ফুচকা ভ্যান'],
+    ['ঝালমুড়ি-চানাচুর খাইয়া যান!', '#ea580c', 'চানাচুর মামা'],
+    ['গরম সিঙ্গারা-পেঁয়াজু নামসে!', '#d97706', 'ভাজাপোড়া গাড়ি'],
+    ['ধোঁয়া ওঠা স্পেশাল চা!', '#0284c7', 'কেতলি চা-ওয়ালা'],
   ];
 
   const vehicleScoldLines: Array<[string, string, string]> = [
@@ -2388,12 +2899,381 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     ['রাস্তা আটকায় ক্যান গাধা!', '#d97706', 'হর্ন বাজাচ্ছে'],
     ['বেল বাজায়া মাথা খাইলো!', '#c2410c', 'বেল শকওয়েভ'],
     ['ধাক্কা মারিস ক্যান ওস্তাদ?!', '#b91c1c', 'মেজাজ গরম'],
+    ['ওই রাস্তায় গর্ত! ব্রেক ধর!', '#ea580c', 'ড্রাইভার সতর্ক'],
+    ['ইট-বালুর স্তূপে গাড়ি আটকায়!', '#d97706', 'রাস্তার বাধা'],
+    ['ওয়াসা আবার রাস্তা খুঁড়ছে!', '#b91c1c', 'ড্রাইভার ক্ষিপ্ত'],
   ];
 
   const npcScoldBubbles = npcScoldLines.map(([line, accent, tag]) =>
     buildScoldBubbleTex(line, accent, tag)
   );
   const vehicleScoldBubbles = vehicleScoldLines.map(([line, accent, tag]) =>
+    buildScoldBubbleTex(line, accent, tag)
+  );
+
+  const chainSnatchLines: Array<[string, string, string]> = [
+    ['বাঁচাও! আমার চেইন নিয়ে গেলো!', '#dc2626', '🚨 ছিনতাই!'],
+    ['ধর ধর! চোর চোর! পালাচ্ছে!', '#b91c1c', '🏃 জনতার ধাওয়া'],
+    ['ওই খালি চেইন দে! ধর ওরে!', '#ea580c', '🏃 তাড়া করছে'],
+    ['সর সামনে থেইকা! পালা!', '#1e293b', '🥷 ছিনতাইকারী'],
+    ['সাবাশ মামা! চোর ধরা পড়ছে!', '#15803d', '🏆 জনতার আনন্দ'],
+  ];
+  const chainSnatchBubbles = chainSnatchLines.map(([line, accent, tag]) =>
+    buildScoldBubbleTex(line, accent, tag)
+  );
+
+  // 35b. DHAKA STREET PROTEST / ANDOLON BILLBOARD PLACARDS, FLAGS & SLOGAN BUBBLES
+  const protestPlacardDefs = [
+    {
+      bgA: '#991b1b',
+      bgB: '#dc2626',
+      border: '#facc15',
+      tagBg: '#14532d',
+      tag: 'রাজপথ মিছিল',
+      line1: 'জয় বাংলা!',
+      line2: 'জয় বাংলা স্লোগান',
+    },
+    {
+      bgA: '#f8fafc',
+      bgB: '#e2e8f0',
+      border: '#dc2626',
+      tagBg: '#dc2626',
+      tag: 'জনতার স্লোগান',
+      line1: 'শেখ হাসিনা আসবে!',
+      line2: 'মিছিলে রাজপথ মুখরিত',
+    },
+    {
+      bgA: '#b91c1c',
+      bgB: '#7f1d1d',
+      border: '#fde047',
+      tagBg: '#facc15',
+      tag: 'গণমিছিল · ঢাকা',
+      line1: 'জয় বাংলা!',
+      line2: 'শেখ হাসিনা আসবে!',
+    },
+    {
+      bgA: '#064e3b',
+      bgB: '#047857',
+      border: '#ef4444',
+      tagBg: '#dc2626',
+      tag: '৫০+ জনতা',
+      line1: 'শেখ হাসিনা আসবে!',
+      line2: 'জয় বাংলা · রাজপথে',
+    },
+    {
+      bgA: '#fef08a',
+      bgB: '#fde047',
+      border: '#991b1b',
+      tagBg: '#1e293b',
+      tag: 'বাংলার জনতা',
+      line1: 'জয় বাংলা!',
+      line2: 'শেখ হাসিনা আসবেই!',
+    },
+    {
+      bgA: '#1e293b',
+      bgB: '#0f172a',
+      border: '#22c55e',
+      tagBg: '#dc2626',
+      tag: 'বিশাল গণমিছিল',
+      line1: 'শেখ হাসিনা আসবে!',
+      line2: 'রাজপথে জয় বাংলা!',
+    },
+  ];
+  const protestPlacards = protestPlacardDefs.map((pp, idx) => {
+    const can = document.createElement('canvas');
+    can.width = 256;
+    can.height = 176;
+    const ctx = can.getContext('2d')!;
+    const grad = ctx.createLinearGradient(0, 0, 256, 176);
+    grad.addColorStop(0, pp.bgA);
+    grad.addColorStop(1, pp.bgB);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 176);
+
+    // Subtle fabric/cardboard fiber grain
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    for (let y = 0; y < 176; y += 6) {
+      ctx.fillRect(0, y, 256, 2);
+    }
+
+    ctx.strokeStyle = pp.border;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(5, 5, 246, 166);
+
+    ctx.fillStyle = pp.tagBg;
+    ctx.fillRect(24, 16, 208, 30);
+    ctx.fillStyle = idx === 2 ? '#0f172a' : '#ffffff';
+    ctx.font = 'bold 16px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pp.tag, 128, 32, 196);
+
+    const lightBg = idx === 1 || idx === 4;
+    ctx.fillStyle = lightBg ? '#991b1b' : '#ffffff';
+    let px1 = 30;
+    ctx.font = `900 ${px1}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (px1 > 18 && ctx.measureText(pp.line1).width > 224) {
+      px1 -= 1;
+      ctx.font = `900 ${px1}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(pp.line1, 128, 86, 224);
+
+    ctx.fillStyle = lightBg ? '#0f172a' : '#fde047';
+    let px2 = 21;
+    ctx.font = `bold ${px2}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (px2 > 14 && ctx.measureText(pp.line2).width > 226) {
+      px2 -= 1;
+      ctx.font = `bold ${px2}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(pp.line2, 128, 134, 226);
+
+    // Wooden stick tack nails bottom center
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.arc(128, 162, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = finalizeColorTexture(can, maxAnisotropy, 1, 1);
+    allTextures.push(tex);
+    return tex;
+  });
+
+  // Wide Handheld Protest Front Cloth Banner (512x128)
+  const pbCan = document.createElement('canvas');
+  pbCan.width = 512;
+  pbCan.height = 128;
+  const pbCtx = pbCan.getContext('2d')!;
+  const pbGrad = pbCtx.createLinearGradient(0, 0, 512, 0);
+  pbGrad.addColorStop(0, '#7f1d1d');
+  pbGrad.addColorStop(0.5, '#dc2626');
+  pbGrad.addColorStop(1, '#14532d');
+  pbCtx.fillStyle = pbGrad;
+  pbCtx.fillRect(0, 0, 512, 128);
+
+  // Subtle cloth fold creases across banner
+  for (let cx = 36; cx < 490; cx += 64) {
+    pbCtx.fillStyle = 'rgba(0,0,0,0.09)';
+    pbCtx.fillRect(cx, 0, 12, 128);
+  }
+  pbCtx.strokeStyle = '#facc15';
+  pbCtx.lineWidth = 6;
+  pbCtx.strokeRect(5, 5, 502, 118);
+
+  pbCtx.fillStyle = '#fef08a';
+  pbCtx.font = 'bold 18px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  pbCtx.textAlign = 'center';
+  pbCtx.textBaseline = 'middle';
+  pbCtx.fillText('✊ রাজপথের বিশাল আন্দোলন ও গণমিছিল · ঢাকা ✊', 256, 28, 476);
+
+  pbCtx.fillStyle = '#ffffff';
+  pbCtx.font = '900 32px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  pbCtx.fillText('জয় বাংলা! · শেখ হাসিনা আসবে!', 256, 72, 480);
+
+  pbCtx.fillStyle = '#bbf7d0';
+  pbCtx.font = 'bold 16px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  pbCtx.fillText('৫০+ জনতার বিক্ষোভ মিছিল — সাবধানে পাশ কাটিয়ে চলুন', 256, 106, 476);
+
+  const protestBanner = finalizeColorTexture(pbCan, maxAnisotropy, 1, 1);
+  allTextures.push(protestBanner);
+
+  // Waving Protest Hand Flag (Red-Green Bangladeshi/Rally cloth flag, 256x160)
+  const pfCan = document.createElement('canvas');
+  pfCan.width = 256;
+  pfCan.height = 160;
+  const pfCtx = pfCan.getContext('2d')!;
+  pfCtx.fillStyle = '#046a38';
+  pfCtx.fillRect(0, 0, 256, 160);
+  pfCtx.fillStyle = '#da291c';
+  pfCtx.beginPath();
+  pfCtx.arc(116, 80, 48, 0, Math.PI * 2);
+  pfCtx.fill();
+  pfCtx.strokeStyle = '#facc15';
+  pfCtx.lineWidth = 5;
+  pfCtx.strokeRect(3, 3, 250, 154);
+  // Subtle fabric wave shading
+  const pfShad = pfCtx.createLinearGradient(0, 0, 256, 0);
+  pfShad.addColorStop(0, 'rgba(0,0,0,0.12)');
+  pfShad.addColorStop(0.35, 'rgba(255,255,255,0.08)');
+  pfShad.addColorStop(0.7, 'rgba(0,0,0,0.12)');
+  pfShad.addColorStop(1, 'rgba(255,255,255,0.04)');
+  pfCtx.fillStyle = pfShad;
+  pfCtx.fillRect(0, 0, 256, 160);
+  const protestFlag = finalizeColorTexture(pfCan, maxAnisotropy, 1, 1);
+  allTextures.push(protestFlag);
+
+  const protestBubbleLines: Array<[string, string, string]> = [
+    ['জয় বাংলা! জয় বাংলা!', '#dc2626', '📢 নৌকা / আ.লীগ'],
+    ['শেখ হাসিনা আসবে!', '#b91c1c', '✊ স্লোগান চলছে'],
+    ['শেখ হাসিনা আসবে — ইনশাআল্লাহ!', '#15803d', '📢 রাজপথ উত্তাল'],
+    ['এগিয়ে চলো! জয় বাংলা!', '#1d4ed8', '📢 হ্যান্ড মাইক'],
+  ];
+  const protestBubbles = protestBubbleLines.map(([line, accent, tag]) =>
+    buildScoldBubbleTex(line, accent, tag)
+  );
+
+  // 35c. RIVAL FACTION (বিএনপি / বিরোধী মিছিল: "শেখ হাসিনা আসবে না!") PLACARDS, BANNER, FLAG & CLASH BUBBLES
+  const protestPlacardBDefs = [
+    {
+      bgA: '#1e3a8a',
+      bgB: '#1d4ed8',
+      border: '#facc15',
+      tagBg: '#facc15',
+      tag: 'বিএনপি · গণমিছিল',
+      line1: 'শেখ হাসিনা আসবে না!',
+      line2: 'রাজপথ ছাড়বো না!',
+    },
+    {
+      bgA: '#f8fafc',
+      bgB: '#dbeafe',
+      border: '#1e40af',
+      tagBg: '#1e3a8a',
+      tag: 'পাল্টা স্লোগান',
+      line1: 'শেখ হাসিনা আসবে না!',
+      line2: 'বিএনপি · জিন্দাবাদ',
+    },
+    {
+      bgA: '#312e81',
+      bgB: '#1e1b4b',
+      border: '#38bdf8',
+      tagBg: '#dc2626',
+      tag: 'প্রতিবাদ সমাবেশ',
+      line1: 'আসবে না! আসবে না!',
+      line2: 'শেখ হাসিনা আসবে না!',
+    },
+    {
+      bgA: '#fef08a',
+      bgB: '#fde047',
+      border: '#1e3a8a',
+      tagBg: '#1e3a8a',
+      tag: 'ধানের শীষ · ঢাকা',
+      line1: 'শেখ হাসিনা আসবে না!',
+      line2: 'জনতার রাজপথ · ঐক্য',
+    },
+  ];
+  const protestPlacardsB = protestPlacardBDefs.map((pp, idx) => {
+    const can = document.createElement('canvas');
+    can.width = 256;
+    can.height = 176;
+    const ctx = can.getContext('2d')!;
+    const grad = ctx.createLinearGradient(0, 0, 256, 176);
+    grad.addColorStop(0, pp.bgA);
+    grad.addColorStop(1, pp.bgB);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 176);
+
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    for (let y = 0; y < 176; y += 6) {
+      ctx.fillRect(0, y, 256, 2);
+    }
+
+    ctx.strokeStyle = pp.border;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(5, 5, 246, 166);
+
+    ctx.fillStyle = pp.tagBg;
+    ctx.fillRect(24, 16, 208, 30);
+    ctx.fillStyle = idx === 0 ? '#0f172a' : '#ffffff';
+    ctx.font = 'bold 16px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pp.tag, 128, 32, 196);
+
+    const lightBg = idx === 1 || idx === 3;
+    ctx.fillStyle = lightBg ? '#1e3a8a' : '#ffffff';
+    let px1 = 28;
+    ctx.font = `900 ${px1}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (px1 > 16 && ctx.measureText(pp.line1).width > 224) {
+      px1 -= 1;
+      ctx.font = `900 ${px1}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(pp.line1, 128, 86, 224);
+
+    ctx.fillStyle = lightBg ? '#0f172a' : '#facc15';
+    let px2 = 21;
+    ctx.font = `bold ${px2}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (px2 > 14 && ctx.measureText(pp.line2).width > 226) {
+      px2 -= 1;
+      ctx.font = `bold ${px2}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    ctx.fillText(pp.line2, 128, 134, 226);
+
+    const tex = finalizeColorTexture(can, maxAnisotropy, 1, 1);
+    allTextures.push(tex);
+    return tex;
+  });
+
+  // Rival Handheld Cloth Banner (512x128)
+  const pbBCan = document.createElement('canvas');
+  pbBCan.width = 512;
+  pbBCan.height = 128;
+  const pbBCtx = pbBCan.getContext('2d')!;
+  const pbBGrad = pbBCtx.createLinearGradient(0, 0, 512, 0);
+  pbBGrad.addColorStop(0, '#0f172a');
+  pbBGrad.addColorStop(0.5, '#1d4ed8');
+  pbBGrad.addColorStop(1, '#1e3a8a');
+  pbBCtx.fillStyle = pbBGrad;
+  pbBCtx.fillRect(0, 0, 512, 128);
+  for (let cx = 36; cx < 490; cx += 64) {
+    pbBCtx.fillStyle = 'rgba(0,0,0,0.09)';
+    pbBCtx.fillRect(cx, 0, 12, 128);
+  }
+  pbBCtx.strokeStyle = '#facc15';
+  pbBCtx.lineWidth = 6;
+  pbBCtx.strokeRect(5, 5, 502, 118);
+
+  pbBCtx.fillStyle = '#fde047';
+  pbBCtx.font = 'bold 18px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  pbBCtx.textAlign = 'center';
+  pbBCtx.textBaseline = 'middle';
+  pbBCtx.fillText('✊ পাল্টা প্রতিবাদ ও গণমিছিল · বিএনপি ঢাকা ✊', 256, 28, 476);
+
+  pbBCtx.fillStyle = '#ffffff';
+  pbBCtx.font = '900 32px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  pbBCtx.fillText('শেখ হাসিনা আসবে না! আসবে না!', 256, 72, 480);
+
+  pbBCtx.fillStyle = '#bae6fd';
+  pbBCtx.font = 'bold 16px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  pbBCtx.fillText('রাজপথে দুই দলের মুখোমুখি অবস্থান — সতর্ক থাকুন!', 256, 106, 476);
+
+  const protestBannerB = finalizeColorTexture(pbBCan, maxAnisotropy, 1, 1);
+  allTextures.push(protestBannerB);
+
+  // Rival Party Flag (Blue-Yellow-White Tri-band Rally Flag, 256x160)
+  const pfBCan = document.createElement('canvas');
+  pfBCan.width = 256;
+  pfBCan.height = 160;
+  const pfBCtx = pfBCan.getContext('2d')!;
+  pfBCtx.fillStyle = '#1e3a8a';
+  pfBCtx.fillRect(0, 0, 256, 80);
+  pfBCtx.fillStyle = '#15803d';
+  pfBCtx.fillRect(0, 80, 256, 80);
+  pfBCtx.fillStyle = '#facc15';
+  pfBCtx.beginPath();
+  pfBCtx.arc(128, 80, 38, 0, Math.PI * 2);
+  pfBCtx.fill();
+  pfBCtx.strokeStyle = '#ffffff';
+  pfBCtx.lineWidth = 5;
+  pfBCtx.strokeRect(3, 3, 250, 154);
+  const protestFlagB = finalizeColorTexture(pfBCan, maxAnisotropy, 1, 1);
+  allTextures.push(protestFlagB);
+
+  const protestBubbleBLines: Array<[string, string, string]> = [
+    ['শেখ হাসিনা আসবে না!', '#1d4ed8', '📢 বিএনপি মিছিল'],
+    ['আসবে না! আসবে না!', '#1e3a8a', '✊ পাল্টা স্লোগান'],
+    ['রাজপথ ছাড়বো না!', '#0369a1', '📢 হ্যান্ড মাইক'],
+    ['শেখ হাসিনা আসবে না — একদফা!', '#1e40af', '✊ মুখোমুখি মিছিল'],
+  ];
+  const protestBubblesB = protestBubbleBLines.map(([line, accent, tag]) =>
+    buildScoldBubbleTex(line, accent, tag)
+  );
+
+  const protestClashLines: Array<[string, string, string]> = [
+    ['ধর ধর! মার শালাদের!', '#dc2626', '💥 মারামারি শুরু!'],
+    ['আসবে না — হঠা ওদের!', '#1d4ed8', '⚔️ ধাওয়া-পাল্টা ধাওয়া'],
+    ['শেখ হাসিনা আসবে! ধর ওদের!', '#b91c1c', '💥 দুই দলে সংঘর্ষ!'],
+    ['পালা পালা! ইট মারছে রে!', '#ea580c', '🚨 রাজপথে উত্তেজনা'],
+  ];
+  const protestClashBubbles = protestClashLines.map(([line, accent, tag]) =>
     buildScoldBubbleTex(line, accent, tag)
   );
 
@@ -2559,8 +3439,24 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     'পাশ দিয়ে গেলেই ৪.৫ সেকেন্ড রকেট গতি!'
   );
 
+  // 40. SOFT RADIAL WARM LAMP HALO SPRITE TEXTURE (Zero-cost night streetlight glow)
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = 64;
+  glowCanvas.height = 64;
+  const glCtx = glowCanvas.getContext('2d')!;
+  const glGrad = glCtx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  glGrad.addColorStop(0, 'rgba(254, 243, 199, 0.95)');
+  glGrad.addColorStop(0.28, 'rgba(251, 191, 36, 0.55)');
+  glGrad.addColorStop(0.65, 'rgba(245, 158, 11, 0.16)');
+  glGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+  glCtx.fillStyle = glGrad;
+  glCtx.fillRect(0, 0, 64, 64);
+  const lampGlowTex = finalizeColorTexture(glowCanvas, 1, 1, 1);
+  allTextures.push(lampGlowTex);
+
   return {
     asphalt,
+    centerAsphalt,
     asphaltBump,
     curb,
     sidewalk,
@@ -2601,15 +3497,30 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     billboards,
     verticalBanners,
     openShopSigns,
+    openShopInteriors,
+    openShopBladeSigns,
+    shopFloorTiles,
     electionPosters,
     electionPosterRope,
     npcScoldBubbles,
     vehicleScoldBubbles,
+    chainSnatchBubbles,
+    protestPlacards,
+    protestBanner,
+    protestFlag,
+    protestBubbles,
+    protestPlacardsB,
+    protestBannerB,
+    protestFlagB,
+    protestBubblesB,
+    protestClashBubbles,
     uTurnRoadMark,
     uTurnSign,
     metroPillarBadge,
     chaiBreakKioskSign,
     jhalMuriKioskSign,
+    lampGlowTex,
+    startElectionBanner,
     disposeAll: () => {
       allTextures.forEach((t) => t.dispose());
     },

@@ -16,6 +16,7 @@ import {
   createFlowerShopModel,
   createUniqueStreetVendorModel,
 } from './sidewalkVendorGenerator';
+import { RoadHazardKind, createRoadHazardModel } from './roadHazardModels';
 export {
   createCngModel,
   createDhakaBusModel,
@@ -28,7 +29,11 @@ export {
   createChaiTongStallModel,
   createFlowerShopModel,
   createUniqueStreetVendorModel,
+  createRoadHazardModel,
 };
+export type { RoadHazardKind };
+export { createAnimatedVendorCartModel } from './animatedVendorCarts';
+export type { AnimatedVendorCartRig } from './animatedVendorCarts';
 import {
   createJudgeCourtModel,
   createSecretariatOfficeModel,
@@ -65,6 +70,11 @@ import {
   createDhakaBusCounterPumpModel,
   createDhakaOpenShopModel,
   createBoutiqueHotelConventionModel,
+  createTowerCraneConstructionSiteModel,
+  createRenovationScaffoldingBuildingModel,
+  createDhakaCinemaHallModel,
+  createDhakaCoachingDiagnosticModel,
+  createDhakaCommunityMosqueArcadeModel,
   createSeatedShopkeeperModel,
   OpenShopKind,
 } from './cityBuildingModels';
@@ -84,12 +94,18 @@ export {
   createDhakaBusCounterPumpModel,
   createDhakaOpenShopModel,
   createBoutiqueHotelConventionModel,
+  createTowerCraneConstructionSiteModel,
+  createRenovationScaffoldingBuildingModel,
+  createDhakaCinemaHallModel,
+  createDhakaCoachingDiagnosticModel,
+  createDhakaCommunityMosqueArcadeModel,
 };
 export type { OpenShopKind };
 
 export interface RickshawRig {
   root: THREE.Group;
   chassisTilt: THREE.Group;
+  hoodGroup: THREE.Group;
   steeringColumn: THREE.Group;
   frontWheel: THREE.Group;
   rearWheelL: THREE.Group;
@@ -98,6 +114,7 @@ export interface RickshawRig {
   bellMesh: THREE.Mesh;
   headlightSpot: THREE.SpotLight;
   headlightBulb: THREE.Mesh;
+  tailLampBulb: THREE.Mesh;
   turboFlameL: THREE.Mesh;
   turboFlameR: THREE.Mesh;
   invincibleAura: THREE.Mesh;
@@ -236,36 +253,48 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
   const chassisTilt = new THREE.Group();
   root.add(chassisTilt);
 
-  const chromeMat = new THREE.MeshStandardMaterial({
+  const chromeMat = new THREE.MeshPhysicalMaterial({
     color: 0xf1f5f9,
-    roughness: 0.18,
-    metalness: 0.92,
+    roughness: 0.16,
+    metalness: 0.94,
+    clearcoat: 0.5,
   });
-  const framePaintMat = new THREE.MeshStandardMaterial({
+  const framePaintMat = new THREE.MeshPhysicalMaterial({
     color: 0x0284c7,
-    roughness: 0.35,
-    metalness: 0.45,
-  });
-  const goldTrimMat = new THREE.MeshStandardMaterial({
-    color: 0xfacc15,
     roughness: 0.28,
-    metalness: 0.78,
+    metalness: 0.42,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.14,
   });
-  const seatCushionMat = new THREE.MeshStandardMaterial({
+  const goldTrimMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfacc15,
+    roughness: 0.24,
+    metalness: 0.82,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.16,
+  });
+  const seatCushionMat = new THREE.MeshPhysicalMaterial({
     color: 0x991b1b,
-    roughness: 0.65,
-    metalness: 0.05,
+    roughness: 0.58,
+    metalness: 0.04,
+    sheen: 0.48,
+    sheenRoughness: 0.52,
+    sheenColor: new THREE.Color(0xfca5a5),
   });
-  const hoodFolkMat = new THREE.MeshStandardMaterial({
+  const hoodFolkMat = new THREE.MeshPhysicalMaterial({
     map: textures.rickshawArt,
-    roughness: 0.52,
-    metalness: 0.1,
+    roughness: 0.46,
+    metalness: 0.08,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.42,
     side: THREE.DoubleSide,
   });
-  const rearPlateMat = new THREE.MeshStandardMaterial({
+  const rearPlateMat = new THREE.MeshPhysicalMaterial({
     map: textures.rickshawRearArt,
-    roughness: 0.4,
-    metalness: 0.25,
+    roughness: 0.34,
+    metalness: 0.28,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.2,
   });
   const tireMat = new THREE.MeshStandardMaterial({
     color: 0x18181b,
@@ -319,7 +348,6 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
   [-0.69, 0.69].forEach((xPos) => {
     const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.38, 0.62), hoodFolkMat);
     sidePanel.position.set(xPos, 0.78, 0.76);
-    sidePanel.castShadow = true;
     chassisTilt.add(sidePanel);
 
     // Gold brass handrail bar
@@ -341,10 +369,14 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
   seatBack.castShadow = true;
   chassisTilt.add(seatBack);
 
+  // Detachable Canopy / Hood Sub-Assembly (breaks apart on 0 health!)
+  const hoodGroup = new THREE.Group();
+  chassisTilt.add(hoodGroup);
+
   // Signature Rear Rickshaw Art Tin Plate ("মায়ের দোয়া", etc.) mounted flush
   const rearBoard = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.44, 0.03), rearPlateMat);
   rearBoard.position.set(0, 0.78, 1.13);
-  chassisTilt.add(rearBoard);
+  hoodGroup.add(rearBoard);
 
   // 3. Arched Rickshaw Hood (folding canvas canopy)
   const hoodArch = new THREE.Mesh(
@@ -354,7 +386,7 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
   hoodArch.rotation.z = Math.PI / 2;
   hoodArch.position.set(0, 1.4, 0.62);
   hoodArch.castShadow = true;
-  chassisTilt.add(hoodArch);
+  hoodGroup.add(hoodArch);
 
   // Front Rib hoop framing the front opening of the hood
   const frontRib = new THREE.Mesh(
@@ -362,7 +394,7 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
     goldTrimMat
   );
   frontRib.position.set(0, 1.4, 0.05);
-  chassisTilt.add(frontRib);
+  hoodGroup.add(frontRib);
 
   // Rear Rib hoop framing the back of the hood
   const rearRib = new THREE.Mesh(
@@ -370,19 +402,19 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
     goldTrimMat
   );
   rearRib.position.set(0, 1.4, 1.18);
-  chassisTilt.add(rearRib);
+  hoodGroup.add(rearRib);
 
   // Chrome Folding Scissor Stays (লৌহের ভাঁজ করা হাতল) on both sides of hood
   [-0.71, 0.71].forEach((sx) => {
     const scissor1 = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.45, 0.025), chromeMat);
     scissor1.position.set(sx, 1.15, 0.52);
     scissor1.rotation.x = 0.55;
-    chassisTilt.add(scissor1);
+    hoodGroup.add(scissor1);
 
     const scissor2 = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.45, 0.025), chromeMat);
     scissor2.position.set(sx, 1.15, 0.72);
     scissor2.rotation.x = -0.55;
-    chassisTilt.add(scissor2);
+    hoodGroup.add(scissor2);
   });
 
   // Hanging decorative tassels along front canopy rib
@@ -391,7 +423,7 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
     const yArc = Math.sqrt(Math.max(0, 0.72 * 0.72 - xPos * xPos));
     tassel.position.set(xPos, 1.4 + yArc - 0.14, 0.05);
     tassel.rotation.x = Math.PI;
-    chassisTilt.add(tassel);
+    hoodGroup.add(tassel);
   });
 
   // 4. Frame Spine, Rear Truss Stays & Driver Saddle
@@ -507,7 +539,7 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
 
   const headlightBulb = new THREE.Mesh(
     new THREE.CircleGeometry(0.075, 14),
-    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.35 })
   );
   headlightBulb.rotation.y = Math.PI;
   headlightBulb.position.set(0, 1.15, -0.115);
@@ -518,6 +550,18 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
   headlightSpot.target.position.set(0, 0.2, -14);
   steeringColumn.add(headlightSpot);
   steeringColumn.add(headlightSpot.target);
+
+  // Rear Ruby Tail-Lamp under rear seat board
+  const tailHousing = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.06), chromeMat);
+  tailHousing.position.set(0, 0.48, 1.14);
+  chassisTilt.add(tailHousing);
+
+  const tailLampBulb = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.065, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.35 })
+  );
+  tailLampBulb.position.set(0, 0.48, 1.175);
+  chassisTilt.add(tailLampBulb);
 
   // Nitro Flames
   const flameGeo = new THREE.ConeGeometry(0.12, 0.65, 10);
@@ -540,9 +584,9 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
   // Chai-Break Invincibility Ground Energy Halo Ring (flat ring under wheels — no bubble around rickshaw)
   const auraGeo = new THREE.TorusGeometry(1.56, 0.06, 6, 18);
   const auraMat = new THREE.MeshBasicMaterial({
-    color: 0x34d399,
+    color: 0x059669,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.32,
     depthWrite: false,
   });
   const invincibleAura = new THREE.Mesh(auraGeo, auraMat);
@@ -560,6 +604,7 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
   return {
     root,
     chassisTilt,
+    hoodGroup,
     steeringColumn,
     frontWheel,
     rearWheelL,
@@ -568,6 +613,7 @@ export function createRickshawModel(textures: ProceduralTexturePack): RickshawRi
     bellMesh,
     headlightSpot,
     headlightBulb,
+    tailLampBulb,
     turboFlameL,
     turboFlameR,
     invincibleAura,
@@ -791,14 +837,14 @@ export function createShobjiStallModel(textures: ProceduralTexturePack): THREE.G
   // Dangling tungsten bulb over vegetables
   const cord = new THREE.Mesh(
     new THREE.CylinderGeometry(0.008, 0.008, 0.45, 6),
-    new THREE.MeshBasicMaterial({ color: 0x09090b })
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 })
   );
   cord.position.set(0, 2.05, 0);
   stall.add(cord);
 
   const bulb = new THREE.Mesh(
     new THREE.SphereGeometry(0.08, 8, 8),
-    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    new THREE.MeshStandardMaterial({ color: 0xe6d58e, roughness: 0.35 })
   );
   bulb.position.set(0, 1.82, 0);
   stall.add(bulb);
@@ -933,7 +979,7 @@ export function createPedestrianModel(seed: number, textures: ProceduralTextureP
   root.add(createContactShadowMesh(textures.contactShadow, 0.85, 0.85));
 
   const lungiTex = textures.lungis[seed % textures.lungis.length];
-  const shirtColors = [0xf8fafc, 0xfef08a, 0x38bdf8, 0xfb7185, 0xa7f3d0, 0xf97316];
+  const shirtColors = [0xe8e4d8, 0xe6d68c, 0x3b8cb5, 0xd46175, 0x92cbb3, 0xd46a20];
   const skinColors = [0xc68642, 0xd99b78, 0x8d5524];
 
   const lungiMat = new THREE.MeshStandardMaterial({ map: lungiTex, roughness: 0.75 });
@@ -1148,18 +1194,18 @@ export function createMobModel(seed: number, textures: ProceduralTexturePack): M
 
   const skinPalette = [0xc68642, 0xd99b78, 0xb5743c, 0x8d5524];
   const topPalette = [
-    0xf8fafc,
-    0xfef08a,
-    0x38bdf8,
-    0xfb7185,
-    0xa7f3d0,
-    0x15803d,
-    0xd97706,
-    0x1d4ed8,
-    0xe2e8f0,
-    0xb91c1c,
+    0xe8e4d8,
+    0xe6d68c,
+    0x3b8cb5,
+    0xd46175,
+    0x92cbb3,
+    0x157238,
+    0xb8640b,
+    0x1d47b5,
+    0xd4d9df,
+    0xa81f1f,
   ];
-  const pantPalette = [0x1e293b, 0x334155, 0x27272a, 0xf8fafc, 0x451a03];
+  const pantPalette = [0x1e293b, 0x334155, 0x27272a, 0xe4dfd3, 0x451a03];
   const gamchaColors = [0xdc2626, 0xea580c, 0x059669, 0x991b1b];
 
   const lungiTex = textures.lungis[h2 % textures.lungis.length];
@@ -1235,7 +1281,7 @@ export function createMobModel(seed: number, textures: ProceduralTexturePack): M
   if (headStyle === 1) {
     const tupi = new THREE.Mesh(
       new THREE.CylinderGeometry(0.135, 0.15, 0.1, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 })
+      new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.78 })
     );
     tupi.position.set(0, 1.67, 0);
     root.add(tupi);
@@ -1325,11 +1371,12 @@ export function createMobModel(seed: number, textures: ProceduralTexturePack): M
 export function createPickupModel(kind: 'biryani' | 'chai'): THREE.Group {
   const group = new THREE.Group();
 
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: kind === 'biryani' ? 0x10b981 : 0xf59e0b,
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: kind === 'biryani' ? 0x059669 : 0xb45309,
+    roughness: 0.72,
     side: THREE.DoubleSide,
     transparent: true,
-    opacity: 0.75,
+    opacity: 0.45,
   });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 24), ringMat);
   ring.rotation.x = -Math.PI / 2;
@@ -1340,10 +1387,8 @@ export function createPickupModel(kind: 'biryani' | 'chai'): THREE.Group {
     const pot = new THREE.Mesh(
       new THREE.SphereGeometry(0.38, 16, 12),
       new THREE.MeshStandardMaterial({
-        color: 0x10b981,
-        emissive: 0x059669,
-        emissiveIntensity: 0.45,
-        roughness: 0.25,
+        color: 0xb45309,
+        roughness: 0.32,
         metalness: 0.75,
       })
     );
@@ -1353,7 +1398,7 @@ export function createPickupModel(kind: 'biryani' | 'chai'): THREE.Group {
 
     const lid = new THREE.Mesh(
       new THREE.CylinderGeometry(0.26, 0.3, 0.1, 14),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.85 })
+      new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.25, metalness: 0.85 })
     );
     lid.position.y = 0.88;
     group.add(lid);
@@ -1361,11 +1406,9 @@ export function createPickupModel(kind: 'biryani' | 'chai'): THREE.Group {
     const cup = new THREE.Mesh(
       new THREE.CylinderGeometry(0.28, 0.2, 0.56, 16),
       new THREE.MeshStandardMaterial({
-        color: 0xf59e0b,
-        emissive: 0xd97706,
-        emissiveIntensity: 0.55,
-        roughness: 0.2,
-        metalness: 0.5,
+        color: 0xb45309,
+        roughness: 0.65,
+        metalness: 0.08,
       })
     );
     cup.position.y = 0.62;
@@ -1373,7 +1416,7 @@ export function createPickupModel(kind: 'biryani' | 'chai'): THREE.Group {
 
     const foam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.27, 0.27, 0.08, 16),
-      new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+      new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.75 })
     );
     foam.position.y = 0.91;
     group.add(foam);
@@ -1430,10 +1473,8 @@ export function createRoadsideBlock(
     new THREE.BoxGeometry(0.14, 1.25, 5.4),
     new THREE.MeshStandardMaterial({
       map: signTex,
-      emissive: 0xffffff,
-      emissiveMap: signTex,
-      emissiveIntensity: 0.28,
-      roughness: 0.4,
+      roughness: 0.62,
+      metalness: 0.05,
     })
   );
   signBoard.position.set(side * 11.95, 3.3, 0);
@@ -1519,7 +1560,7 @@ export function createRoadsideBlock(
 
   const lampBulb = new THREE.Mesh(
     new THREE.SphereGeometry(0.2, 10, 8),
-    new THREE.MeshBasicMaterial({ color: 0xfde68a })
+    new THREE.MeshStandardMaterial({ color: 0xe8d084, roughness: 0.35 })
   );
   lampBulb.position.set(poleX - side * 1.45, 6.55, 5.5);
   group.add(lampBulb);
@@ -1536,9 +1577,9 @@ export function createMosqueModel(textures: ProceduralTexturePack): THREE.Group 
   const mosque = new THREE.Group();
 
   const whiteMarbleMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    roughness: 0.35,
-    metalness: 0.1,
+    color: 0xe8e4d9,
+    roughness: 0.45,
+    metalness: 0.08,
   });
   const emeraldDomeMat = new THREE.MeshStandardMaterial({
     color: 0x047857,
@@ -1555,7 +1596,7 @@ export function createMosqueModel(textures: ProceduralTexturePack): THREE.Group 
     roughness: 0.4,
     metalness: 0.1,
   });
-  const greenGlowMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+  const greenGlowMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.45 });
 
   // Main Prayer Hall Base
   const baseHall = new THREE.Mesh(new THREE.BoxGeometry(6.4, 7.5, 11.2), whiteMarbleMat);
@@ -1789,7 +1830,7 @@ export function createMetroViaductSegment(
     // Glowing front train headlights
     const trainHeadlight = new THREE.Mesh(
       new THREE.CircleGeometry(0.24, 10),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      new THREE.MeshStandardMaterial({ color: 0xe6d58e, roughness: 0.3, emissive: 0xc4ad5a, emissiveIntensity: 0.25 })
     );
     trainHeadlight.position.set(2.2, deckY + 1.8, -12.05);
     trainHeadlight.rotation.y = Math.PI;
@@ -1902,6 +1943,8 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
   }
 
   const barkMat = new THREE.MeshStandardMaterial({ color: 0x4a321e, roughness: 0.9, metalness: 0.05 });
+  const whitewashMat = new THREE.MeshStandardMaterial({ color: 0xebe6dc, roughness: 0.85 });
+  const oxideRedBandMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.8 });
   const soilMat = new THREE.MeshStandardMaterial({ color: 0x3d2817, roughness: 0.95 });
   const planterMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
 
@@ -1925,7 +1968,7 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
     tree.add(soilMesh);
 
     // Fallen red blossoms around base
-    const petalMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const petalMat = new THREE.MeshStandardMaterial({ color: 0xd93636, roughness: 0.85 });
     for (let p = 0; p < 8; p++) {
       const angle = (p / 8) * Math.PI * 2;
       const r = 0.7 + (p % 3) * 0.25;
@@ -1935,11 +1978,19 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
       tree.add(petal);
     }
 
-    // Gnarled organic trunk
+    // Gnarled organic trunk + authentic Dhaka whitewash & terracotta ring ("চুনকাম করা গুঁড়ি")
     const trunkLower = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 3.2, 8), barkMat);
     trunkLower.position.set(0, 1.8, 0);
     trunkLower.castShadow = true;
     tree.add(trunkLower);
+
+    const whiteBand = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.47, 0.88, 8), whitewashMat);
+    whiteBand.position.set(0, 0.88, 0);
+    tree.add(whiteBand);
+
+    const redBand = new THREE.Mesh(new THREE.CylinderGeometry(0.405, 0.425, 0.26, 8), oxideRedBandMat);
+    redBand.position.set(0, 1.24, 0);
+    tree.add(redBand);
 
     // Sprawling angled main branches
     const branch1 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 2.8, 7), barkMat);
@@ -1957,9 +2008,9 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
     tree.add(branch2);
 
     // Umbrella foliage canopy
-    const greenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
-    const flowerRedMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 });
-    const flowerOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
+    const greenMat = new THREE.MeshStandardMaterial({ color: 0x1e5c2e, roughness: 0.82 });
+    const flowerRedMat = new THREE.MeshStandardMaterial({ color: 0xb92b24, roughness: 0.65 });
+    const flowerOrangeMat = new THREE.MeshStandardMaterial({ color: 0xd95b16, roughness: 0.65 });
 
     // Green umbrella clusters
     [
@@ -2029,8 +2080,8 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
 
     // Radiating arched palm fronds
     const frondMat = new THREE.MeshStandardMaterial({
-      color: 0x16a34a,
-      roughness: 0.6,
+      color: 0x1b6b36,
+      roughness: 0.72,
       side: THREE.DoubleSide,
     });
     const numFronds = 7;
@@ -2052,7 +2103,7 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
 
   } else if (v === 2) {
     // 2: Shady Banyan Tree (বটগাছ / কড়ই গাছ) with sitting platform ("বসার বাঁধানো বেদি")
-    const benchMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 });
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd2, roughness: 0.72 });
     const benchTrimMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 });
 
     const platform = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.3, 0.65, 10), benchMat);
@@ -2073,6 +2124,10 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
     mainTrunk.castShadow = true;
     tree.add(mainTrunk);
 
+    const banyanWhiteBand = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.94, 0.9, 8), whitewashMat);
+    banyanWhiteBand.position.set(0, 1.05, 0);
+    tree.add(banyanWhiteBand);
+
     [-0.55, 0.55].forEach((rx) => {
       const rootPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.8, 6), barkMat);
       rootPillar.position.set(rx, 1.7, rx > 0 ? 0.45 : -0.45);
@@ -2080,9 +2135,9 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
       tree.add(rootPillar);
     });
 
-    const deepGreenMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.8 });
-    const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
-    const limeMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.7 });
+    const deepGreenMat = new THREE.MeshStandardMaterial({ color: 0x164424, roughness: 0.85 });
+    const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x1d5e2f, roughness: 0.8 });
+    const limeMat = new THREE.MeshStandardMaterial({ color: 0x3b7a38, roughness: 0.76 });
 
     [
       [0, 5.0, 0, 3.2, 1.6, deepGreenMat],
@@ -2113,7 +2168,15 @@ export function createTreeModel(variant: number, textures?: ProceduralTexturePac
     debTrunk.castShadow = true;
     tree.add(debTrunk);
 
-    const debFoliageMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.7 });
+    const debWhiteBand = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.9, 7), whitewashMat);
+    debWhiteBand.position.y = 0.85;
+    tree.add(debWhiteBand);
+
+    const debRedBand = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.25, 0.22, 7), oxideRedBandMat);
+    debRedBand.position.y = 1.2;
+    tree.add(debRedBand);
+
+    const debFoliageMat = new THREE.MeshStandardMaterial({ color: 0x164625, roughness: 0.78 });
     const cones = [
       { y: 3.2, r: 1.5, h: 2.2 },
       { y: 4.6, r: 1.25, h: 2.2 },
@@ -2187,10 +2250,10 @@ export function createTrafficIntersectionModel(
 
   // Signal lamp materials (active vs inactive)
   const redActiveMat = new THREE.MeshStandardMaterial({
-    color: 0xff1e1e,
-    emissive: 0xef4444,
-    emissiveIntensity: 3.0,
-    roughness: 0.1,
+    color: 0xdc2626,
+    emissive: 0x991b1b,
+    emissiveIntensity: 0.85,
+    roughness: 0.25,
   });
   const redDimMat = new THREE.MeshStandardMaterial({
     color: 0x3b0707,
@@ -2198,10 +2261,10 @@ export function createTrafficIntersectionModel(
   });
 
   const yellowActiveMat = new THREE.MeshStandardMaterial({
-    color: 0xfbbf24,
-    emissive: 0xf59e0b,
-    emissiveIntensity: 2.8,
-    roughness: 0.1,
+    color: 0xd97706,
+    emissive: 0xb45309,
+    emissiveIntensity: 0.85,
+    roughness: 0.25,
   });
   const yellowDimMat = new THREE.MeshStandardMaterial({
     color: 0x361a03,
@@ -2209,10 +2272,10 @@ export function createTrafficIntersectionModel(
   });
 
   const greenActiveMat = new THREE.MeshStandardMaterial({
-    color: 0x34d399,
-    emissive: 0x10b981,
-    emissiveIntensity: 3.0,
-    roughness: 0.1,
+    color: 0x16a34a,
+    emissive: 0x065f46,
+    emissiveIntensity: 0.85,
+    roughness: 0.25,
   });
   const greenDimMat = new THREE.MeshStandardMaterial({
     color: 0x042f1a,
@@ -2232,7 +2295,7 @@ export function createTrafficIntersectionModel(
   });
 
   // Center dashed yellow lane dividers along X
-  const yellowLineMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+  const yellowLineMat = new THREE.MeshStandardMaterial({ color: 0xc28e1c, roughness: 0.86 });
   for (let lx = -125; lx <= 125; lx += 8) {
     if (Math.abs(lx) < 9.5) continue; // Leave central intersection box clear
     const dash = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.28), yellowLineMat);
@@ -2242,7 +2305,7 @@ export function createTrafficIntersectionModel(
   }
 
   // White edge lines on North & South borders of the cross-street
-  const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+  const whiteLineMat = new THREE.MeshStandardMaterial({ color: 0xc8c5bd, roughness: 0.86 });
   [-6.4, 6.4].forEach((lz) => {
     [-70, 70].forEach((lx) => {
       const edgeLine = new THREE.Mesh(new THREE.PlaneGeometry(120, 0.22), whiteLineMat);
@@ -2278,7 +2341,7 @@ export function createTrafficIntersectionModel(
 
   // Streetlamps along Left & Right Cross-Avenues
   const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.8 });
-  const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff0d8, emissive: 0xffe0a0, emissiveIntensity: 1.8 });
+  const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xe8d084, roughness: 0.35 });
   [-35, -65, -95, 35, 65, 95].forEach((lx) => {
     [-8.6, 8.6].forEach((lz) => {
       const lPole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5.8, 8), lampPoleMat);
@@ -3099,14 +3162,14 @@ export function createElectionCampaignCampModel(
   const pTex2 = textures.electionPosters[Math.abs(seed + 1) % textures.electionPosters.length];
   const board1 = new THREE.Mesh(
     new THREE.PlaneGeometry(0.82, 1.18),
-    new THREE.MeshBasicMaterial({ map: pTex1, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ map: pTex1, roughness: 0.72, side: THREE.DoubleSide })
   );
   board1.position.set(-0.46, 1.62, 0.58);
   camp.add(board1);
 
   const board2 = new THREE.Mesh(
     new THREE.PlaneGeometry(0.82, 1.18),
-    new THREE.MeshBasicMaterial({ map: pTex2, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ map: pTex2, roughness: 0.72, side: THREE.DoubleSide })
   );
   board2.position.set(0.46, 1.62, 0.58);
   camp.add(board2);
@@ -3228,12 +3291,14 @@ export function createDhakaKiteFlock(count = 6): KiteRig[] {
   const kites: KiteRig[] = [];
   for (let i = 0; i < count; i++) {
     const root = new THREE.Group();
-    const bodyMat = new THREE.MeshBasicMaterial({
+    const bodyMat = new THREE.MeshStandardMaterial({
       color: kiteColors[i % kiteColors.length],
+      roughness: 0.65,
       side: THREE.DoubleSide,
     });
-    const tailMat = new THREE.MeshBasicMaterial({
+    const tailMat = new THREE.MeshStandardMaterial({
       color: kiteColors[(i + 2) % kiteColors.length],
+      roughness: 0.7,
       side: THREE.DoubleSide,
     });
     const body = new THREE.Mesh(diamondGeo, bodyMat);
@@ -3266,10 +3331,10 @@ export function createDhakaMedianDividerModel(
   const divider = new THREE.Group();
   const curbMat = new THREE.MeshStandardMaterial({ map: textures.curb, roughness: 0.78 });
   const soilMat = new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.95 });
-  const bushMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78 });
-  const bougainvilleaMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.62 });
-  const marigoldMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
-  const railGreenMat = new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.5, metalness: 0.35 });
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0x1a5c2d, roughness: 0.84 });
+  const bougainvilleaMat = new THREE.MeshStandardMaterial({ color: 0xc93f7d, roughness: 0.68 });
+  const marigoldMat = new THREE.MeshStandardMaterial({ color: 0xd16119, roughness: 0.68 });
+  const railGreenMat = new THREE.MeshStandardMaterial({ color: 0x0f5e42, roughness: 0.58, metalness: 0.3 });
   const bollardMat = new THREE.MeshStandardMaterial({ map: textures.cngChevrons, roughness: 0.5 });
 
   // Painted yellow-black concrete New-Jersey divider curb (height 0.34m, width 0.64m)
@@ -3350,7 +3415,7 @@ export function createUTurnBayMarkerModel(textures: ProceduralTexturePack): THRE
 
   // DMP Blue Reflective "ইউ-টার্ন / U-TURN" Signboards on both median noses (+/-4.45m)
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.72 });
-  const signMat = new THREE.MeshBasicMaterial({ map: textures.uTurnSign });
+  const signMat = new THREE.MeshStandardMaterial({ map: textures.uTurnSign, roughness: 0.55 });
   [-4.45, 4.45].forEach((sz, idx) => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.75, 6), poleMat);
     post.position.set(0, 1.38, sz);
@@ -3402,7 +3467,7 @@ export function createCngLegunaStandBoardModel(): THREE.Group {
 
   const board = new THREE.Mesh(
     new THREE.BoxGeometry(1.38, 0.72, 0.08),
-    new THREE.MeshBasicMaterial({ map: tex })
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.58 })
   );
   board.position.set(0, 2.75, 0);
   stand.add(board);
@@ -3415,8 +3480,8 @@ export function createCngLegunaStandBoardModel(): THREE.Group {
  */
 export function createWasaRoadWorkBarricadeModel(textures: ProceduralTexturePack): THREE.Group {
   const work = new THREE.Group();
-  const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
-  const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0xc25414, roughness: 0.62 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.55 });
   const barrierMat = new THREE.MeshStandardMaterial({ map: textures.cngChevrons, roughness: 0.55 });
   const legMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
 
@@ -3490,7 +3555,7 @@ export function createDhakaTongChaStallModel(textures: ProceduralTexturePack): T
 
   const bulb = new THREE.Mesh(
     new THREE.SphereGeometry(0.07, 7, 7),
-    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    new THREE.MeshStandardMaterial({ color: 0xe6d58e, roughness: 0.35 })
   );
   bulb.position.set(0.25, 1.82, 0);
   tong.add(bulb);
@@ -3533,7 +3598,7 @@ export function createChaiBreakKioskModel(textures: ProceduralTexturePack): THRE
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.32, metalness: 0.65 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.22, metalness: 0.85 });
   const awningMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.58 });
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0x6ee7b7 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 });
   const cupMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 });
 
   // Lower booth frame & wooden counter facing +Z road
@@ -3582,7 +3647,7 @@ export function createChaiBreakKioskModel(textures: ProceduralTexturePack): THRE
   kiosk.add(trim);
 
   // Prominent dual-sided rooftop signboard ("স্পেশাল চা-ব্রেক")
-  const signMat = new THREE.MeshBasicMaterial({ map: textures.chaiBreakKioskSign });
+  const signMat = new THREE.MeshStandardMaterial({ map: textures.chaiBreakKioskSign, roughness: 0.58 });
   const signBox = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.88, 0.1), [
     baseMat,
     baseMat,
@@ -3661,7 +3726,7 @@ export function createJhalMuriKioskModel(textures: ProceduralTexturePack): THREE
   kiosk.add(uCanopy);
 
   // Prominent dual-sided signboard ("মামার ঝালমুড়ি")
-  const signMat = new THREE.MeshBasicMaterial({ map: textures.jhalMuriKioskSign });
+  const signMat = new THREE.MeshStandardMaterial({ map: textures.jhalMuriKioskSign, roughness: 0.58 });
   const signBox = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.84, 0.1), [
     bodyMat,
     bodyMat,
@@ -4008,7 +4073,7 @@ export function createNewMarketArchGateModel(textures: ProceduralTexturePack): T
     color: 0xb94a38,
     roughness: 0.85,
   });
-  const signMat = new THREE.MeshBasicMaterial({ map: textures.newMarketArchSign });
+  const signMat = new THREE.MeshStandardMaterial({ map: textures.newMarketArchSign, roughness: 0.62 });
 
   // Twin side gatehouse pillars
   [-1.75, 1.75].forEach((pz) => {
@@ -4045,21 +4110,165 @@ export function createNewMarketArchGateModel(textures: ProceduralTexturePack): T
 }
 
 /**
+ * Iconic Old Dhaka / Curzon / Dhaka Gate Heritage Archway ("ঐতিহ্যবাহী ঢাকা গেট ও লালবাগ তোরণ")
+ */
+export function createDhakaMughalGateModel(textures: ProceduralTexturePack): THREE.Group {
+  const gate = new THREE.Group();
+  const brickMat = new THREE.MeshStandardMaterial({
+    map: textures.heritageBrick,
+    color: 0xa43f2d,
+    roughness: 0.84,
+  });
+  const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xe6d4b5, roughness: 0.72 });
+  const domeGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xd97706,
+    roughness: 0.32,
+    metalness: 0.65,
+  });
+
+  [-1.7, 1.7].forEach((pz) => {
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.6, 1.05), sandstoneMat);
+    plinth.position.set(0, 0.3, pz);
+    gate.add(plinth);
+
+    const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 3.85, 8), brickMat);
+    pier.position.set(0, 2.5, pz);
+    gate.add(pier);
+
+    const chhatri = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), sandstoneMat);
+    chhatri.position.set(0, 4.55, pz);
+    gate.add(chhatri);
+
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.38, 6), domeGoldMat);
+    finial.position.set(0, 5.1, pz);
+    gate.add(finial);
+  });
+
+  const archLintel = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 4.15), brickMat);
+  archLintel.position.set(0, 4.05, 0);
+  gate.add(archLintel);
+
+  const frieze = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 4.35), sandstoneMat);
+  frieze.position.set(0, 4.58, 0);
+  gate.add(frieze);
+
+  const centralDome = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), sandstoneMat);
+  centralDome.position.set(0, 4.7, 0);
+  gate.add(centralDome);
+
+  const centralSpire = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.45, 6), domeGoldMat);
+  centralSpire.position.set(0, 5.4, 0);
+  gate.add(centralSpire);
+
+  return gate;
+}
+
+/**
+ * Iconic Shahbagh / TSC "Bottola" Giant Heritage Banyan & Adda Plaza ("শাহবাগ ও টিএসসি বটতলা")
+ */
+export function createShahbaghBottolaModel(): THREE.Group {
+  const plaza = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd2, roughness: 0.78 });
+  const redTrimMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.75 });
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x4c3420, roughness: 0.9 });
+  const whiteBandMat = new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.84 });
+  const deepLeafMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.82 });
+  const brightLeafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.76 });
+
+  const stageBase = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.45, 12), baseMat);
+  stageBase.position.y = 0.225;
+  plaza.add(stageBase);
+
+  const redRing = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 1.82, 0.14, 12), redTrimMat);
+  redRing.position.y = 0.46;
+  plaza.add(redRing);
+
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 3.2, 8), barkMat);
+  trunk.position.y = 2.0;
+  plaza.add(trunk);
+
+  const whiteBand = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.75, 8), whiteBandMat);
+  whiteBand.position.y = 1.05;
+  plaza.add(whiteBand);
+
+  [-0.7, 0.7].forEach((ox) => {
+    const aerial = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.9, 6), barkMat);
+    aerial.position.set(ox, 1.85, ox > 0 ? 0.42 : -0.42);
+    aerial.rotation.z = ox > 0 ? 0.12 : -0.12;
+    plaza.add(aerial);
+  });
+
+  [
+    [0, 4.4, 0, 2.35, 1.25, deepLeafMat],
+    [-1.1, 4.2, 0.6, 1.65, 0.95, brightLeafMat],
+    [1.1, 4.3, -0.5, 1.7, 0.95, deepLeafMat],
+    [0, 5.2, 0.2, 1.8, 1.05, brightLeafMat],
+  ].forEach(([cx, cy, cz, rx, ry, mat]) => {
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(rx as number, 8, 6), mat as THREE.Material);
+    crown.scale.set(1, (ry as number) / (rx as number), 1);
+    crown.position.set(cx as number, cy as number, cz as number);
+    plaza.add(crown);
+  });
+
+  return plaza;
+}
+
+/**
+ * Motijheel Shapla / Civic Fountain Monument ("মতিঝিল শাপলা চত্বর স্মারক")
+ */
+export function createDhakaShaplaMonumentModel(): THREE.Group {
+  const mon = new THREE.Group();
+  const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.1 });
+  const poolRimMat = new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.55 });
+  const waterMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.12, metalness: 0.2 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.28, metalness: 0.72 });
+
+  const poolRim = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 0.38, 14), poolRimMat);
+  poolRim.position.y = 0.19;
+  mon.add(poolRim);
+
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(1.58, 1.58, 0.4, 14), waterMat);
+  water.position.y = 0.2;
+  mon.add(water);
+
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 1.45, 8), marbleMat);
+  plinth.position.y = 1.05;
+  mon.add(plinth);
+
+  // Scalloped lotus petals radiating upward
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2;
+    const petal = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.35, 5), marbleMat);
+    petal.position.set(Math.cos(ang) * 0.42, 2.05, Math.sin(ang) * 0.42);
+    petal.rotation.z = -Math.cos(ang) * 0.42;
+    petal.rotation.x = Math.sin(ang) * 0.42;
+    mon.add(petal);
+  }
+
+  const bud = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 1), goldMat);
+  bud.position.y = 2.68;
+  bud.scale.set(0.8, 1.45, 0.8);
+  mon.add(bud);
+
+  return mon;
+}
+
+/**
  * Dhaka New Market — Gawsia Pedestrian Foot Overbridge ("নিউ মার্কেট ⇄ গাউছিয়া ফুটওভার ব্রিজ")
  * Spans E-W avenue cleanly at clear height y = 5.55m (buses/trucks drive freely underneath).
  */
 export function createNewMarketFootOverbridgeModel(textures: ProceduralTexturePack): THREE.Group {
   const ob = new THREE.Group();
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.48, metalness: 0.55 });
-  const yellowRailMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x0c543e, roughness: 0.55, metalness: 0.48 });
+  const yellowRailMat = new THREE.MeshStandardMaterial({ color: 0xd4a418, roughness: 0.52 });
   const deckMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
   const roofMat = new THREE.MeshStandardMaterial({
     map: textures.corrugatedTin,
-    color: 0x0284c7,
-    roughness: 0.55,
+    color: 0x16648c,
+    roughness: 0.62,
     side: THREE.DoubleSide,
   });
-  const bannerMat = new THREE.MeshBasicMaterial({ map: textures.newMarketOverbridgeBanner });
+  const bannerMat = new THREE.MeshStandardMaterial({ map: textures.newMarketOverbridgeBanner, roughness: 0.6 });
 
   // Main overhead walkway deck spanning z = -10.4..+10.4 (20.8m)
   const deck = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.26, 20.8), deckMat);
@@ -4198,7 +4407,7 @@ export function createDhakaUnipoleBillboardModel(
   });
   const baseMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 });
   const hoodMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.6 });
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xe6d58e, roughness: 0.35 });
 
   const texA = textures.billboards[Math.abs(variant) % textures.billboards.length];
   const texB = textures.billboards[(Math.abs(variant) + 2) % textures.billboards.length];
@@ -4219,14 +4428,14 @@ export function createDhakaUnipoleBillboardModel(
 
   const faceFront = new THREE.Mesh(
     new THREE.PlaneGeometry(6.0, 2.95),
-    new THREE.MeshBasicMaterial({ map: texA })
+    new THREE.MeshStandardMaterial({ map: texA, roughness: 0.64 })
   );
   faceFront.position.set(0, 8.6, 0.2);
   rig.add(faceFront);
 
   const faceBack = new THREE.Mesh(
     new THREE.PlaneGeometry(6.0, 2.95),
-    new THREE.MeshBasicMaterial({ map: texB })
+    new THREE.MeshStandardMaterial({ map: texB, roughness: 0.64 })
   );
   faceBack.position.set(0, 8.6, -0.2);
   faceBack.rotation.y = Math.PI;
@@ -4250,6 +4459,103 @@ export function createDhakaUnipoleBillboardModel(
     glow.position.set(lx, 10.1, 0.95);
     glow.rotation.x = Math.PI / 2;
     rig.add(glow);
+  });
+
+  return rig;
+}
+
+/**
+ * FIRST-BUILDING WALL-MOUNTED BANGLADESHI ELECTION BILLBOARD BANNER
+ * Exact 1068x689 (1.55:1) vinyl flex frame with galvanized steel wall brackets,
+ * bamboo side battens, perimeter eyelets, and gooseneck floodlight hoods.
+ */
+export function createFirstBuildingElectionBannerModel(
+  textures: ProceduralTexturePack
+): THREE.Group {
+  const rig = new THREE.Group();
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    roughness: 0.46,
+    metalness: 0.72,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0x15803d,
+    roughness: 0.62,
+    metalness: 0.12,
+  });
+  const bambooMat = new THREE.MeshStandardMaterial({
+    color: 0xa16207,
+    roughness: 0.85,
+  });
+  const hoodMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.5,
+    metalness: 0.65,
+  });
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    roughness: 0.35,
+  });
+
+  // Galvanized steel backing cabinet (7.68m x 5.04m)
+  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(7.68, 5.04, 0.16), steelMat);
+  rig.add(cabinet);
+
+  // Subtle green-red frame border strips around vinyl flex edge
+  const topTrim = new THREE.Mesh(new THREE.BoxGeometry(7.72, 0.1, 0.2), trimMat);
+  topTrim.position.set(0, 2.48, 0.01);
+  rig.add(topTrim);
+  const botTrim = new THREE.Mesh(new THREE.BoxGeometry(7.72, 0.1, 0.2), trimMat);
+  botTrim.position.set(0, -2.48, 0.01);
+  rig.add(botTrim);
+
+  // Side bamboo/timber tension battens used on Dhaka election flex banners
+  const sidePoleGeo = new THREE.CylinderGeometry(0.05, 0.055, 5.26, 6);
+  [-3.86, 3.86].forEach((px) => {
+    const pole = new THREE.Mesh(sidePoleGeo, bambooMat);
+    pole.position.set(px, 0, 0.04);
+    rig.add(pole);
+  });
+
+  // Main high-res election banner face (7.44m x 4.80m -> exact 1.55:1 aspect)
+  const bannerMat = new THREE.MeshStandardMaterial({
+    map: textures.startElectionBanner,
+    roughness: 0.54,
+    metalness: 0.03,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(7.44, 4.8), bannerMat);
+  face.position.set(0, 0, 0.1);
+  rig.add(face);
+
+  // Rear heavy steel mounting struts bolting flush into the building wall
+  const strutGeo = new THREE.BoxGeometry(0.14, 0.14, 0.72);
+  [
+    [-2.75, 1.75],
+    [2.75, 1.75],
+    [-2.75, -1.75],
+    [2.75, -1.75],
+  ].forEach(([sx, sy]) => {
+    const strut = new THREE.Mesh(strutGeo, steelMat);
+    strut.position.set(sx, sy, -0.36);
+    rig.add(strut);
+  });
+
+  // 3 Top gooseneck floodlight hoods illuminating the banner naturally
+  [-2.35, 0, 2.35].forEach((lx) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.92), steelMat);
+    arm.position.set(lx, 2.6, 0.44);
+    rig.add(arm);
+
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.22), hoodMat);
+    lamp.position.set(lx, 2.55, 0.88);
+    rig.add(lamp);
+
+    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), bulbMat);
+    lens.position.set(lx, 2.48, 0.88);
+    lens.rotation.x = Math.PI / 2;
+    rig.add(lens);
   });
 
   return rig;
@@ -4291,17 +4597,17 @@ export function createLampPostBannerModel(
 export function createTrafficPoliceBoxModel(textures: ProceduralTexturePack): THREE.Group {
   const box = new THREE.Group();
   const baseMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88 });
-  const wallWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
-  const dmpBlueMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.45 });
+  const wallWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe6e2d6, roughness: 0.72 });
+  const dmpBlueMat = new THREE.MeshStandardMaterial({ color: 0x1e3a7a, roughness: 0.52 });
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
-    roughness: 0.16,
-    metalness: 0.55,
+    color: 0x2b769e,
+    roughness: 0.22,
+    metalness: 0.48,
   });
   const tinRoofMat = new THREE.MeshStandardMaterial({
-    color: 0x0284c7,
-    roughness: 0.42,
-    metalness: 0.35,
+    color: 0x126b9c,
+    roughness: 0.48,
+    metalness: 0.3,
   });
   const signMat = new THREE.MeshStandardMaterial({
     map: textures.trafficSignDmp,
@@ -4353,7 +4659,7 @@ export function createBkashUmbrellaStandModel(variant = 0): THREE.Group {
     roughness: 0.45,
     side: THREE.DoubleSide,
   });
-  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xe6e2d6, roughness: 0.68 });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.7 });
 
   const table = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.78, 0.56), whiteMat);
@@ -4389,10 +4695,10 @@ export function createBkashUmbrellaStandModel(variant = 0): THREE.Group {
 export function createCurbPlanterAndConesModel(): THREE.Group {
   const group = new THREE.Group();
   const concreteMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78 });
-  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.65 });
-  const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.48 });
-  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x1b6332, roughness: 0.84 });
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xc93b55, roughness: 0.7 });
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0xd96116, roughness: 0.54 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.55 });
 
   const pot = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.42, 1.45), concreteMat);
   pot.position.set(0, 0.21, 0);
@@ -4438,7 +4744,7 @@ export function createDhakaSkylineTelecomTowerModel(): THREE.Group {
   });
   const drumMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
   const dishMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 });
-  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const beaconMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 });
 
   // Two-tier red/white telecom mast + rooftop Gazi water tanks
   const lowerMast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 6.5, 4), whiteSteelMat);
@@ -4471,6 +4777,180 @@ export function createDhakaSkylineTelecomTowerModel(): THREE.Group {
 }
 
 /**
+ * DESCO ROADSIDE TRANSFORMER & FEEDER PILLAR BOX
+ */
+export function createDescoTransformerBoxModel(): THREE.Group {
+  const g = new THREE.Group();
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.45 });
+  const hazardMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
+  const dangerMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+  const insulatorMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.35 });
+
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.28, 1.05), concreteMat);
+  plinth.position.y = 0.14;
+  g.add(plinth);
+
+  const cabinet = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.48, 0.84), steelMat);
+  cabinet.position.y = 1.02;
+  g.add(cabinet);
+
+  const hazardBand = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.18, 0.86), hazardMat);
+  hazardBand.position.y = 0.52;
+  g.add(hazardBand);
+
+  const dangerSign = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.04), dangerMat);
+  dangerSign.position.set(0, 1.25, 0.43);
+  g.add(dangerSign);
+
+  [-0.36, 0, 0.36].forEach((bx) => {
+    const bushing = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.34, 8), insulatorMat);
+    bushing.position.set(bx, 1.92, 0);
+    g.add(bushing);
+  });
+
+  return g;
+}
+
+/**
+ * DHAKA FOOTPATH NEWSPAPER & MAGAZINE KIOSK ("পত্রিকার স্ট্যান্ড")
+ */
+export function createDhakaNewspaperStandModel(): THREE.Group {
+  const g = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+  const tarpMat = new THREE.MeshStandardMaterial({
+    color: 0x0284c7,
+    roughness: 0.72,
+    side: THREE.DoubleSide,
+  });
+  const paperWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe5e0d4, roughness: 0.86 });
+  const headlineRedMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.7 });
+  const headlineGreenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+  const stoolMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.65 });
+
+  const table = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.85), woodMat);
+  table.position.y = 0.74;
+  g.add(table);
+
+  [-0.65, 0.65].forEach((lx) => {
+    [-0.32, 0.32].forEach((lz) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.74, 0.07), woodMat);
+      leg.position.set(lx, 0.37, lz);
+      g.add(leg);
+    });
+  });
+
+  // Back display rack + angled newspaper stacks
+  const backRack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 0.06), woodMat);
+  backRack.position.set(0, 1.2, -0.38);
+  g.add(backRack);
+
+  [-0.48, 0, 0.48].forEach((px, idx) => {
+    const stack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.52), paperWhiteMat);
+    stack.position.set(px, 0.83, 0.05);
+    stack.rotation.y = (idx - 1) * 0.08;
+    g.add(stack);
+
+    const masthead = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.02, 0.12),
+      idx === 1 ? headlineGreenMat : headlineRedMat
+    );
+    masthead.position.set(px, 0.88, -0.1);
+    g.add(masthead);
+  });
+
+  // Small blue awning roof + plastic stool
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.05, 1.15), tarpMat);
+  canopy.position.set(0, 1.95, 0.05);
+  canopy.rotation.x = 0.14;
+  g.add(canopy);
+
+  const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.44, 8), stoolMat);
+  stool.position.set(0.95, 0.22, 0.08);
+  g.add(stool);
+
+  return g;
+}
+
+/**
+ * DHAKA SUGARCANE JUICE PUSH-CART ACCENT ("আখের রস ভ্যান")
+ */
+export function createDhakaSugarcaneCartModel(): THREE.Group {
+  const g = new THREE.Group();
+  const cartMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.75 });
+  const caneMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.75 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.62, 0.92), cartMat);
+  body.position.y = 0.72;
+  g.add(body);
+
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.73, 0.12, 0.95), trimMat);
+  stripe.position.y = 0.72;
+  g.add(stripe);
+
+  [-0.58, 0.58].forEach((wx) => {
+    [-0.5, 0.5].forEach((wz) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 12), wheelMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(wx, 0.24, wz);
+      g.add(wheel);
+    });
+  });
+
+  // Hand-cranked crusher drum & flywheel
+  const crusher = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.36), steelMat);
+  crusher.position.set(0.35, 1.25, 0);
+  g.add(crusher);
+
+  const flywheel = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 6, 14), wheelMat);
+  flywheel.position.set(0.35, 1.25, 0.24);
+  g.add(flywheel);
+
+  // Stacked fresh green sugarcane stalks
+  for (let c = 0; c < 4; c++) {
+    const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 1.55, 6), caneMat);
+    cane.rotation.z = Math.PI / 2.25;
+    cane.position.set(-0.35, 1.15 + (c % 2) * 0.07, -0.2 + Math.floor(c / 2) * 0.16);
+    g.add(cane);
+  }
+
+  return g;
+}
+
+/**
+ * ROOFTOP DHAKA TERRACE GAJI TANKS + SATELLITE DISH + PARAPET ACCENT
+ */
+export function createRooftopWaterTankClusterModel(): THREE.Group {
+  const g = new THREE.Group();
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42 });
+  const blueTankMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.42 });
+  const dishMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 });
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6, metalness: 0.5 });
+
+  const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.7, 1.45, 10), tankMat);
+  t1.position.set(-0.85, 0.72, 0.2);
+  g.add(t1);
+
+  const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.65, 1.35, 10), blueTankMat);
+  t2.position.set(0.8, 0.68, -0.25);
+  g.add(t2);
+
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.3, 6), standMat);
+  mast.position.set(0, 0.65, 0.85);
+  g.add(mast);
+
+  const dish = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), dishMat);
+  dish.position.set(0, 1.25, 0.85);
+  dish.rotation.x = Math.PI * 0.72;
+  g.add(dish);
+
+  return g;
+}
+
+/**
  * ANIMATED DHAKA METRO RAIL (MRT LINE-6) 4-COACH TRAIN
  * Glides smoothly along the overhead concrete viaduct (y = 10.25+ deck clearance, centered on track).
  */
@@ -4493,8 +4973,8 @@ export function createDhakaMetroTrainModel(textures: ProceduralTexturePack): THR
     roughness: 0.12,
     metalness: 0.8,
   });
-  const headGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  const tailGlowMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const headGlowMat = new THREE.MeshStandardMaterial({ color: 0xe6d58e, roughness: 0.3 });
+  const tailGlowMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.35 });
 
   // 4 Articulated Metro Coaches along local Z (spanning -23m to +23m)
   const coachCenters = [-16.2, -5.4, 5.4, 16.2];
@@ -4594,9 +5074,9 @@ export function posMod(n: number, m: number): number {
   return ((n % m) + m) % m;
 }
 
-/** Signals appear far apart (~every 384m / 4 blocks along each avenue) */
+/** Traffic signals spaced far apart (~every 768m / 8 blocks along each avenue, keeping spawn intersection clear) */
 export function isSignalIntersection(gridX: number, gridZ: number): boolean {
-  return posMod(gridX + gridZ, 4) === 0;
+  return posMod(gridX + gridZ, 8) === 4;
 }
 
 /** U-turn bays appear sparsely (~every 384m / 4 blocks along N-S and E-W roads, on the +28.3m arm) */
@@ -4606,6 +5086,11 @@ export function hasNsUTurnBay(gridX: number, gridZ: number): boolean {
 
 export function hasEwUTurnBay(gridX: number, gridZ: number): boolean {
   return posMod(gridX, 4) === 2 && posMod(gridZ, 1) === 0;
+}
+
+export interface RoadShaderUniforms {
+  uWetness: { value: number };
+  uTime: { value: number };
 }
 
 export interface CityGridCellResult {
@@ -4622,26 +5107,28 @@ export interface CityGridCellResult {
   vendorKiosks: CityCellVendorKioskData[];
   lampBulbs: THREE.Mesh[];
   asphaltMats: THREE.MeshStandardMaterial[];
+  roadUniforms: RoadShaderUniforms;
 }
 
 interface SharedCellInfraAssets {
   asphaltMat: THREE.MeshStandardMaterial;
   centerAsphaltMat: THREE.MeshStandardMaterial;
+  roadUniforms: RoadShaderUniforms;
   centerGeo: THREE.PlaneGeometry;
   armGeo: THREE.PlaneGeometry;
   bulbGeo: THREE.SphereGeometry;
-  bulbMat: THREE.MeshBasicMaterial;
+  bulbMat: THREE.MeshStandardMaterial;
   metalMat: THREE.MeshStandardMaterial;
   yellowMat: THREE.MeshStandardMaterial;
   housingMat: THREE.MeshStandardMaterial;
   dmpSignMat: THREE.MeshStandardMaterial;
   umbrellaMat: THREE.MeshStandardMaterial;
   policeClothMat: THREE.MeshStandardMaterial;
-  redActiveMat: THREE.MeshBasicMaterial;
+  redActiveMat: THREE.MeshStandardMaterial;
   redDimMat: THREE.MeshStandardMaterial;
-  yellowActiveMat: THREE.MeshBasicMaterial;
+  yellowActiveMat: THREE.MeshStandardMaterial;
   yellowDimMat: THREE.MeshStandardMaterial;
-  greenActiveMat: THREE.MeshBasicMaterial;
+  greenActiveMat: THREE.MeshStandardMaterial;
   greenDimMat: THREE.MeshStandardMaterial;
   sigBoxGeo: THREE.BoxGeometry;
   sigLensGeo: THREE.SphereGeometry;
@@ -4670,7 +5157,13 @@ function buildMedianVariantBatch(
   batchCache?: BatchMaterialCache
 ): THREE.Group {
   const root = new THREE.Group();
-  const yellowLineMat = new THREE.MeshBasicMaterial({ color: 0xeab308 });
+  const yellowLineMat = new THREE.MeshStandardMaterial({
+    color: 0xb88618,
+    roughness: 0.88,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
   const solidLineGeo = new THREE.PlaneGeometry(0.16, 33.4);
   const innerLineGeo = new THREE.PlaneGeometry(0.16, 10.2);
   const outerLineGeo = new THREE.PlaneGeometry(0.16, 14.0);
@@ -4749,7 +5242,13 @@ function createInfraAssets(
   batchCache?: BatchMaterialCache
 ): SharedCellInfraAssets {
   const zebraStopRoot = new THREE.Group();
-  const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+  const whiteLineMat = new THREE.MeshStandardMaterial({
+    color: 0xc8c5bd,
+    roughness: 0.88,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
   const stopNSGeo = new THREE.PlaneGeometry(15.2, 0.42);
   [-11.8, 11.8].forEach((stopPos) => {
     const stopNS = new THREE.Mesh(stopNSGeo, whiteLineMat);
@@ -4787,27 +5286,104 @@ function createInfraAssets(
     ? mergeStaticGroupByMaterial(zebraStopRoot, batchCache, false)
     : zebraStopRoot;
 
-  return {
-    asphaltMat: new THREE.MeshStandardMaterial({
+  const roadUniforms: RoadShaderUniforms = {
+    uWetness: { value: 0.0 },
+    uTime: { value: 0.0 },
+  };
+
+  const applyWetPuddleShader = (mat: THREE.MeshStandardMaterial) => {
+    mat.customProgramCacheKey = () => 'dhaka-wet-asphalt-v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWetness = roadUniforms.uWetness;
+      shader.uniforms.uTime = roadUniforms.uTime;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>\nvarying vec3 vRoadWorldPos;`
+        )
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>\nvRoadWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+uniform float uWetness;
+uniform float uTime;
+varying vec3 vRoadWorldPos;
+float dhakaHash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float dhakaValueNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = dhakaHash21(i);
+  float b = dhakaHash21(i + vec2(1.0, 0.0));
+  float c = dhakaHash21(i + vec2(0.0, 1.0));
+  float d = dhakaHash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float dhakaPuddleField(vec2 xz) {
+  float n1 = dhakaValueNoise(xz * 0.14);
+  float n2 = dhakaValueNoise(xz * 0.37 + vec2(17.3, 9.1));
+  return n1 * 0.68 + n2 * 0.32;
+}`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+float _dWet = clamp(uWetness, 0.0, 1.0);
+float _dPuddle = smoothstep(0.62, 0.75, dhakaPuddleField(vRoadWorldPos.xz)) * _dWet;
+diffuseColor.rgb *= mix(1.0, 0.78, _dWet * 0.65);
+diffuseColor.rgb *= mix(1.0, 0.74, _dPuddle);`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+float _rWet = clamp(uWetness, 0.0, 1.0);
+float _rPuddle = smoothstep(0.62, 0.75, dhakaPuddleField(vRoadWorldPos.xz)) * _rWet;
+float _rRipple = sin(vRoadWorldPos.x * 16.0 + vRoadWorldPos.z * 14.0 + uTime * 8.0) * 0.025 * _rPuddle;
+roughnessFactor = clamp(mix(roughnessFactor, 0.10 + _rRipple, _rPuddle), 0.06, 1.0);`
+        );
+    };
+    return mat;
+  };
+
+  const asphaltMat = applyWetPuddleShader(
+    new THREE.MeshStandardMaterial({
       map: textures.asphalt,
       bumpMap: textures.asphaltBump,
-      bumpScale: 0.035,
+      bumpScale: 0.042,
       roughness: 0.86,
       metalness: 0.04,
-      envMapIntensity: 0.14,
-    }),
-    centerAsphaltMat: new THREE.MeshStandardMaterial({
-      color: 0x262d37,
-      roughness: 0.88,
+      envMapIntensity: 0.05,
+    })
+  );
+  const centerAsphaltMat = applyWetPuddleShader(
+    new THREE.MeshStandardMaterial({
+      map: textures.centerAsphalt,
+      bumpMap: textures.asphaltBump,
+      bumpScale: 0.042,
+      roughness: 0.86,
       metalness: 0.04,
-      envMapIntensity: 0.14,
-    }),
+      envMapIntensity: 0.05,
+    })
+  );
+
+  return {
+    asphaltMat,
+    centerAsphaltMat,
+    roadUniforms,
     centerGeo: new THREE.PlaneGeometry(16, 16),
     armGeo: new THREE.PlaneGeometry(16, 40),
     bulbGeo: new THREE.SphereGeometry(0.22, 6, 6),
-    bulbMat: new THREE.MeshBasicMaterial({ color: 0xfde68a }),
+    bulbMat: new THREE.MeshStandardMaterial({ color: 0xe8d084, roughness: 0.35 }),
     metalMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.8 }),
-    yellowMat: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }),
+    yellowMat: new THREE.MeshStandardMaterial({ color: 0xd4a418, roughness: 0.55 }),
     housingMat: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 }),
     dmpSignMat: new THREE.MeshStandardMaterial({
       map: textures.trafficSignDmp,
@@ -4815,16 +5391,31 @@ function createInfraAssets(
       metalness: 0.2,
     }),
     umbrellaMat: new THREE.MeshStandardMaterial({
-      color: 0x0284c7,
-      roughness: 0.5,
+      color: 0x126b9c,
+      roughness: 0.55,
       side: THREE.DoubleSide,
     }),
-    policeClothMat: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 }),
-    redActiveMat: new THREE.MeshBasicMaterial({ color: 0xff2b2b }),
+    policeClothMat: new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.74 }),
+    redActiveMat: new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      emissive: 0x991b1b,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+    }),
     redDimMat: new THREE.MeshStandardMaterial({ color: 0x3b0707, roughness: 0.7 }),
-    yellowActiveMat: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+    yellowActiveMat: new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0xb45309,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+    }),
     yellowDimMat: new THREE.MeshStandardMaterial({ color: 0x361a03, roughness: 0.7 }),
-    greenActiveMat: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+    greenActiveMat: new THREE.MeshStandardMaterial({
+      color: 0x16a34a,
+      emissive: 0x065f46,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+    }),
     greenDimMat: new THREE.MeshStandardMaterial({ color: 0x042f1a, roughness: 0.7 }),
     sigBoxGeo: new THREE.BoxGeometry(0.7, 1.9, 0.4),
     sigLensGeo: new THREE.SphereGeometry(0.2, 8, 8),
@@ -4897,12 +5488,14 @@ export function createCityGridCell(
     group.add(ewArm);
   });
 
-  // Note: Always extract the 8 interactive streetlamp bulbs directly into `group` (`lampBulbs`)
+  // Extract the 8 streetlamp bulbs cleanly (no additive glow sprites or ground pools)
   ([-1, 1] as const).forEach((sx) => {
     ([-1, 1] as const).forEach((sz) => {
       const addLampBulb = (lx: number, lz: number, armDirX: number, armDirZ: number) => {
+        const bx = lx + armDirX * 1.1;
+        const bz = lz + armDirZ * 1.1;
         const bulb = new THREE.Mesh(infra!.bulbGeo, infra!.bulbMat);
-        bulb.position.set(lx + armDirX * 1.1, 6.5, lz + armDirZ * 1.1);
+        bulb.position.set(bx, 6.5, bz);
         group.add(bulb);
         lampBulbs.push(bulb);
       };
@@ -4913,7 +5506,13 @@ export function createCityGridCell(
 
   if (!existingTemplate) {
     // 1b. Crisp 4-Lane Divided Road Markings (White 2-Lane Dashes & Curb Edge Lines; Medians & Stop/Zebra are toggleable!)
-    const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+    const whiteLineMat = new THREE.MeshStandardMaterial({
+      color: 0xc8c5bd,
+      roughness: 0.88,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
     const laneDashGeo = new THREE.PlaneGeometry(0.18, 4.4);
     const edgeNSGeo = new THREE.PlaneGeometry(0.18, 36.2);
 
@@ -5105,16 +5704,25 @@ export function createCityGridCell(
         staticBatchRoot.add(nsAlleyTree);
 
         const ewAlleyTree = createTreeModel((qTreeSeed + 3) % 4, textures);
-        ewAlleyTree.position.set(sx * 36.0, 0, sz * 12.9);
+        ewAlleyTree.position.set(sx * 30.2, 0, sz * 13.3);
         ewAlleyTree.scale.setScalar(0.82);
         staticBatchRoot.add(ewAlleyTree);
 
-        // Iconic 1954 Dhaka New Market Terracotta-Cream Arch Gates at plaza entrances
+        // Iconic Full-Dhaka District Corner Landmarks (New Market Gate, TSC Bottola, Mughal Dhaka Gate, Shapla Plaza)
         if (sx * sz > 0) {
-          const archGate = createNewMarketArchGateModel(textures);
-          archGate.position.set(sx * 12.85, 0, sz * 17.6);
-          if (sx < 0) archGate.rotation.y = Math.PI;
-          staticBatchRoot.add(archGate);
+          let landmark: THREE.Group;
+          if (templateKey === 0) {
+            landmark = createNewMarketArchGateModel(textures);
+          } else if (templateKey === 1) {
+            landmark = createShahbaghBottolaModel();
+          } else if (templateKey === 2) {
+            landmark = createDhakaMughalGateModel(textures);
+          } else {
+            landmark = createDhakaShaplaMonumentModel();
+          }
+          landmark.position.set(sx * 12.85, 0, sz * 17.6);
+          if (sx < 0) landmark.rotation.y = Math.PI;
+          staticBatchRoot.add(landmark);
         }
 
         // Mix of Dhaka Wall Graffiti Murals & Poster-Plastered Brick Compound Walls along streetfront gaps
@@ -5155,7 +5763,7 @@ export function createCityGridCell(
 
         if (sx > 0 && sz < 0) {
           const punctureNook = createTirePunctureShopNookModel();
-          punctureNook.position.set(10.85, 0.26, -34.0);
+          punctureNook.position.set(10.85, 0.26, -30.5);
           punctureNook.rotation.y = -Math.PI / 2;
           staticBatchRoot.add(punctureNook);
         }
@@ -5175,7 +5783,7 @@ export function createCityGridCell(
           heightStretch = 1.0
         ) => {
           let bMesh: THREE.Group;
-          const t = Math.abs(bType) % 30;
+          const t = Math.abs(bType) % 36;
           const v = Math.abs(vSeed);
           const vSlot = v % 3;
           let baseScale = 0.78;
@@ -5199,9 +5807,17 @@ export function createCityGridCell(
           else if (t === 27) baseScale = 0.66;
           else if (t === 28) baseScale = 0.44;
           else if (t === 29) baseScale = 0.48;
+          else if (t === 30) baseScale = 0.72;
+          else if (t === 31) baseScale = 0.76;
+          else if (t === 32) baseScale = 0.72;
+          else if (t === 33) baseScale = 0.76;
+          else if (t === 34) baseScale = 0.74;
+          else if (t === 35) baseScale = 0.7;
           else baseScale = vSlot === 0 ? 0.84 : vSlot === 1 ? 0.44 : 0.48;
 
-          const bKey = `${t}_${vSlot}`;
+          const withRareCrane =
+            t === 30 && templateKey === 1 && sx === 1 && sz === -1 && isBackRow && Math.abs(bx) < 35 && Math.abs(bz) < 35;
+          const bKey = `${t}_${vSlot}_${withRareCrane ? 'crane' : 'std'}`;
           let proto = infra!.buildingProtos.get(bKey);
           if (!proto) {
             if (t === 1 || t === 7 || t === 13 || t === 14) {
@@ -5244,6 +5860,18 @@ export function createCityGridCell(
               proto = createJudgeCourtModel(textures);
             } else if (t === 29) {
               proto = createSecretariatOfficeModel(textures, vSlot);
+            } else if (t === 30) {
+              proto = createTowerCraneConstructionSiteModel(textures, vSlot, withRareCrane);
+            } else if (t === 31) {
+              proto = createRenovationScaffoldingBuildingModel(textures, vSlot);
+            } else if (t === 32) {
+              proto = createDhakaCinemaHallModel(textures, vSlot);
+            } else if (t === 33) {
+              proto = createDhakaCoachingDiagnosticModel(textures, vSlot);
+            } else if (t === 34) {
+              proto = createDhakaCommunityMosqueArcadeModel(textures, vSlot);
+            } else if (t === 35) {
+              proto = createRenovationScaffoldingBuildingModel(textures, vSlot + 1);
             } else {
               if (vSlot === 0) {
                 const wrapper = new THREE.Group();
@@ -5287,58 +5915,58 @@ export function createCityGridCell(
         const rotEW = sz > 0 ? Math.PI : 0;
         const rotCorner = Math.atan2(-sx, -sz);
 
-        // Streetfront corners & rows showcase diverse Dhaka markets, offices, banks, courts, hotels, IT hubs & civic complexes
-        const cornerTypes = [1, 4, 20, 23, 5, 19, 10, 24, 27, 22, 25, 11];
+        // Streetfront corners & rows showcase diverse Dhaka markets, offices, hanging-worker construction, cinema halls, coaching towers & mosques
+        const cornerTypes = [1, 32, 33, 3, 34, 4, 20, 23, 31, 5, 19, 10, 24, 27, 22, 25];
         const cornerType = cornerTypes[(qHash + sx + sz) % cornerTypes.length];
 
-        // Spot 1: Corner Anchor diagonally facing crossing intersection
-        spawnBuilding(cornerType, cellIndex * 5 + qSeed, sx * 18.0, sz * 18.0, rotCorner, false, 0.98);
+        // Spot 1: Corner Anchor diagonally facing crossing intersection (pushed cleanly off sidewalk & openShop fronts)
+        spawnBuilding(cornerType, cellIndex * 5 + qSeed, sx * 20.6, sz * 20.6, rotCorner, false, 0.98);
 
-        // Spot 2 & 3: Continuous N-S Streetfront Dhaka Market, Office & Civic Row
-        const nsRowA = [1, 24, 4, 26, 9, 25][(qHash + 1) % 6];
-        const nsRowB = [23, 27, 7, 12, 29, 18][(qHash + 2) % 6];
-        spawnBuilding(nsRowA, cellIndex * 7 + qSeed + 1, sx * 17.2, sz * 29.8, rotNS, false, 1.0);
-        spawnBuilding(nsRowB, cellIndex * 11 + qSeed + 2, sx * 17.2, sz * 42.2, rotNS, false, 1.04);
+        // Spot 2 & 3: Continuous N-S Streetfront Dhaka Market, Office, Scaffolding & Civic Row
+        const nsRowA = [31, 24, 33, 26, 3, 25][(qHash + 1) % 6];
+        const nsRowB = [34, 27, 32, 12, 29, 31][(qHash + 2) % 6];
+        spawnBuilding(nsRowA, cellIndex * 7 + qSeed + 1, sx * 19.6, sz * 31.2, rotNS, false, 1.0);
+        spawnBuilding(nsRowB, cellIndex * 11 + qSeed + 2, sx * 19.6, sz * 42.8, rotNS, false, 1.04);
 
-        // Spot 4 & 5: Continuous E-W Streetfront Offices, Markets, Courts, Garments & Banks Row
-        const ewRowA = [13, 22, 25, 21, 11, 28][(qHash + 3) % 6];
-        const ewRowB = [5, 14, 19, 2, 26, 10][(qHash + 4) % 6];
-        spawnBuilding(ewRowA, cellIndex * 13 + qSeed + 3, sx * 29.8, sz * 17.2, rotEW, false, 1.0);
-        spawnBuilding(ewRowB, cellIndex * 17 + qSeed + 4, sx * 42.2, sz * 17.2, rotEW, false, 1.04);
+        // Spot 4 & 5: Continuous E-W Streetfront Offices, Markets, Construction Scaffolding, Cinema & Mosque Arcades
+        const ewRowA = [32, 22, 3, 21, 33, 28][(qHash + 3) % 6];
+        const ewRowB = [34, 14, 31, 2, 26, 10][(qHash + 4) % 6];
+        spawnBuilding(ewRowA, cellIndex * 13 + qSeed + 3, sx * 31.2, sz * 19.6, rotEW, false, 1.0);
+        spawnBuilding(ewRowB, cellIndex * 17 + qSeed + 4, sx * 42.8, sz * 19.6, rotEW, false, 1.04);
 
-        // Spot 6..9: Multi-tiered Inner-Block Skyline (IT Hubs, Secretariat, High-Rise Banks, Hotels, Apartments, Towers)
-        const skyTypes = [0, 22, 24, 11, 15, 27, 18, 20, 26, 29, 25, 6];
+        // Spot 6..9: Multi-tiered Inner-Block Skyline (rare tower crane, coaching centers, IT hubs, banks, apartments)
+        const skyTypes = [30, 22, 24, 33, 15, 27, 35, 31, 26, 29, 25, 32];
         const st6 = skyTypes[(qHash + 1) % skyTypes.length];
         const st7 = skyTypes[(qHash + 3) % skyTypes.length];
         const st8 = skyTypes[(qHash + 5) % skyTypes.length];
         const st9 = skyTypes[(qHash + 7) % skyTypes.length];
 
-        spawnBuilding(st6, cellIndex * 19 + qSeed + 5, sx * 29.8, sz * 29.8, qHash % 2 === 0 ? rotNS : rotEW, true, 1.15);
-        spawnBuilding(st7, cellIndex * 23 + qSeed + 6, sx * 29.8, sz * 42.2, rotEW, true, 1.24);
-        spawnBuilding(st8, cellIndex * 29 + qSeed + 7, sx * 42.2, sz * 29.8, rotNS, true, 1.18);
-        spawnBuilding(st9, cellIndex * 31 + qSeed + 8, sx * 42.2, sz * 42.2, qHash % 2 === 0 ? rotEW : rotNS, true, 1.32);
+        spawnBuilding(st6, cellIndex * 19 + qSeed + 5, sx * 31.4, sz * 31.4, qHash % 2 === 0 ? rotNS : rotEW, true, 1.15);
+        spawnBuilding(st7, cellIndex * 23 + qSeed + 6, sx * 31.4, sz * 43.0, rotEW, true, 1.24);
+        spawnBuilding(st8, cellIndex * 29 + qSeed + 7, sx * 43.0, sz * 31.4, rotNS, true, 1.18);
+        spawnBuilding(st9, cellIndex * 31 + qSeed + 8, sx * 43.0, sz * 43.0, qHash % 2 === 0 ? rotEW : rotNS, true, 1.32);
       });
     });
 
     // 2b. Authentic New Market Street Clutter: Bus Shelters, Foot Overbridge, Saree Hangers, Nilkhet Books & Signs
     const busShelterNS = createDhakaBusShelterModel(cellIndex);
-    busShelterNS.position.set(10.35, 0, -21.0);
+    busShelterNS.position.set(10.35, 0, -25.5);
     busShelterNS.rotation.y = Math.PI;
     staticBatchRoot.add(busShelterNS);
 
     const shelterWaiter = createBorkaWomanModel(cellIndex + 2, textures);
-    shelterWaiter.root.position.set(9.7, 0.26, -19.6);
+    shelterWaiter.root.position.set(9.7, 0.26, -24.1);
     shelterWaiter.root.rotation.y = Math.PI / 2;
     staticBatchRoot.add(shelterWaiter.root);
 
     const busShelterEW = createDhakaBusShelterModel(cellIndex + 1);
-    busShelterEW.position.set(-21.0, 0, 10.35);
+    busShelterEW.position.set(-25.5, 0, 10.35);
     busShelterEW.rotation.y = Math.PI / 2;
     staticBatchRoot.add(busShelterEW);
 
     if (cellIndex % 2 === 1) {
       const shelterWaiterEW = createBorkaWomanModel(cellIndex + 4, textures);
-      shelterWaiterEW.root.position.set(-19.5, 0.26, 9.7);
+      shelterWaiterEW.root.position.set(-24.0, 0.26, 9.7);
       shelterWaiterEW.root.rotation.y = 0;
       staticBatchRoot.add(shelterWaiterEW.root);
     }
@@ -5350,7 +5978,7 @@ export function createCityGridCell(
 
     // Colorful New Market Hanging Garment Stalls & Nilkhet Book Tables on clear sidewalk spots
     const garmentStallA = createNewMarketGarmentHangStallModel(textures);
-    garmentStallA.position.set(-10.45, 0.26, -24.5);
+    garmentStallA.position.set(-10.45, 0.26, -26.2);
     staticBatchRoot.add(garmentStallA);
 
     const garmentStallB = createNewMarketGarmentHangStallModel(textures);
@@ -5415,12 +6043,12 @@ export function createCityGridCell(
 
     // 2c. Authentic Dhaka Corner Props: DMP Traffic Police Box, bKash Umbrella Kiosks, Curb Planters & Telecom Skyline
     const policeBox = createTrafficPoliceBoxModel(textures);
-    policeBox.position.set(10.6, 0.26, -12.6);
+    policeBox.position.set(10.4, 0.26, -10.6);
     policeBox.rotation.y = -Math.PI / 4;
     staticBatchRoot.add(policeBox);
 
     const bkashA = createBkashUmbrellaStandModel(cellIndex);
-    bkashA.position.set(-10.45, 0.26, 20.6);
+    bkashA.position.set(-10.45, 0.26, 22.8);
     bkashA.rotation.y = Math.PI / 2;
     staticBatchRoot.add(bkashA);
 
@@ -5439,10 +6067,29 @@ export function createCityGridCell(
       staticBatchRoot.add(planterEW);
     });
 
-    // Rooftop Dhaka Telecom Lattice Tower & Twin Black Water Tanks on inner skyline block corner
+    // Rooftop Dhaka Telecom Lattice Tower, Gazi Water Tanks & Dish Antennas on inner skyline corners
     const telecomCorner = createDhakaSkylineTelecomTowerModel();
     telecomCorner.position.set(cellIndex % 2 === 0 ? 35.8 : -35.8, 17.5, cellIndex % 2 === 0 ? -35.8 : 35.8);
     staticBatchRoot.add(telecomCorner);
+
+    const roofTanks = createRooftopWaterTankClusterModel();
+    roofTanks.position.set(cellIndex % 2 === 0 ? -35.5 : 35.5, 16.5, cellIndex % 2 === 0 ? 35.5 : -35.5);
+    staticBatchRoot.add(roofTanks);
+
+    // Extra Dhaka Footpath Vibe: DESCO Transformer Box, Newspaper Stand, Sugarcane Cart (all merged cleanly into staticBatchRoot)
+    const descoBox = createDescoTransformerBoxModel();
+    descoBox.position.set(10.65, 0.26, 38.5);
+    descoBox.rotation.y = -Math.PI / 2;
+    staticBatchRoot.add(descoBox);
+
+    const newsStand = createDhakaNewspaperStandModel();
+    newsStand.position.set(-10.55, 0.26, 36.5);
+    newsStand.rotation.y = Math.PI / 2;
+    staticBatchRoot.add(newsStand);
+
+    const caneCart = createDhakaSugarcaneCartModel();
+    caneCart.position.set(-34.5, 0.26, -10.55);
+    staticBatchRoot.add(caneCart);
   }
 
   // Procedural Sidewalk Population Script:
@@ -5581,9 +6228,9 @@ export function createCityGridCell(
     const redAccentMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
     const trackBedMat = new THREE.MeshStandardMaterial({ color: 0x28313d, roughness: 0.88 });
     const oheSteelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.72 });
-    const catenaryWireMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    const catenaryWireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
     const chevronMat = new THREE.MeshStandardMaterial({ map: textures.cngChevrons, roughness: 0.55 });
-    const badgeMat = new THREE.MeshBasicMaterial({ map: textures.metroPillarBadge });
+    const badgeMat = new THREE.MeshStandardMaterial({ map: textures.metroPillarBadge, roughness: 0.55 });
 
     // Segmental Pre-Cast Box-Girder Upper Viaduct Deck + Tapered Underside Spine (y = 9.15 .. 10.35m)
     const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.65, 96.0), concreteMat);
@@ -5752,14 +6399,14 @@ export function createCityGridCell(
     overheadBannerEW.position.set(-21.5, 0, 0);
     staticBatchRoot.add(overheadBannerEW);
 
-    // Towering Dhaka Mega T-Unipole Billboards flanking intersections!
+    // Towering Dhaka Mega T-Unipole Billboards flanking intersections cleanly behind corner trees!
     const billboardA = createDhakaUnipoleBillboardModel(textures, cellIndex);
-    billboardA.position.set(13.2, 0, -13.2);
+    billboardA.position.set(15.1, 0, -15.1);
     billboardA.rotation.y = -Math.PI / 4;
     staticBatchRoot.add(billboardA);
 
     const billboardB = createDhakaUnipoleBillboardModel(textures, cellIndex + 3);
-    billboardB.position.set(-13.2, 0, 13.2);
+    billboardB.position.set(-15.1, 0, 15.1);
     billboardB.rotation.y = (Math.PI * 3) / 4;
     staticBatchRoot.add(billboardB);
 
@@ -5776,7 +6423,7 @@ export function createCityGridCell(
 
       const posterFace = new THREE.Mesh(
         new THREE.PlaneGeometry(1.4, 1.92),
-        new THREE.MeshBasicMaterial({ map: postTex })
+        new THREE.MeshStandardMaterial({ map: postTex, roughness: 0.72 })
       );
       posterFace.position.set(sSign * 11.9 - sSign * 0.08, 1.55, -sSign * 14.8);
       posterFace.rotation.y = sSign > 0 ? -Math.PI / 2 : Math.PI / 2;
@@ -5798,12 +6445,12 @@ export function createCityGridCell(
 
     // Dhaka City Roadside Atmosphere: CNG/Leguna Stand Poles & WASA Roadwork Barricades
     const cngStand = createCngLegunaStandBoardModel();
-    cngStand.position.set(-9.15, 0.26, -15.6);
+    cngStand.position.set(-9.15, 0.26, -19.2);
     staticBatchRoot.add(cngStand);
 
     if (cellIndex % 2 === 0) {
       const wasaWork = createWasaRoadWorkBarricadeModel(textures);
-      wasaWork.position.set(8.65, 0.26, 26.5);
+      wasaWork.position.set(9.05, 0.26, 22.0);
       wasaWork.rotation.y = -Math.PI / 2;
       staticBatchRoot.add(wasaWork);
     }
@@ -5815,7 +6462,7 @@ export function createCityGridCell(
 
     const tongEW = createDhakaTongChaStallModel(textures);
     tongEW.rotation.y = -Math.PI / 2;
-    tongEW.position.set(38.5, 0.26, 10.85);
+    tongEW.position.set(-38.5, 0.26, -10.85);
     staticBatchRoot.add(tongEW);
 
     // Parked Water-Jar & Fruit Rickshaw-Van Carts near curb edges ("পানির জার ও ফলের ভ্যানগাড়ি")
@@ -5841,18 +6488,18 @@ export function createCityGridCell(
       staticBatchRoot.add(bin);
     });
 
-    // DSCC Dumpster cleanly seated on sidewalk (-10.4, 0, -17.5)
+    // DSCC Dumpster cleanly seated on sidewalk (-10.55, 0.26, -21.8)
     const trash = createTrashPileModel(textures);
-    trash.position.set(-10.4, 0, -17.5);
+    trash.position.set(-10.55, 0.26, -21.8);
     trash.rotation.y = Math.PI / 2;
     staticBatchRoot.add(trash);
 
     // Walk-in Open-Shutter Dhaka Roadside Shops ("খোলা দোকান": Pharmacy, Mudi, bKash/Mobile, Cha-Hotel)
     const openShopSpots: Array<{ x: number; z: number; rotY: number }> = [
-      { x: -13.9, z: 34.5, rotY: Math.PI / 2 },
-      { x: 13.9, z: -34.5, rotY: -Math.PI / 2 },
-      { x: 34.5, z: -13.9, rotY: 0 },
-      { x: -34.5, z: 13.9, rotY: Math.PI },
+      { x: -13.4, z: 18.2, rotY: Math.PI / 2 },
+      { x: 13.4, z: -18.2, rotY: -Math.PI / 2 },
+      { x: 18.2, z: -13.4, rotY: 0 },
+      { x: -18.2, z: 13.4, rotY: Math.PI },
     ];
     openShopSpots.forEach((sp, sIdx) => {
       const built = createDhakaOpenShopModel(textures, cellIndex + sIdx);
@@ -5897,10 +6544,10 @@ export function createCityGridCell(
   // Register Open Shop interaction zones deterministically for every cell (including template clones)
   const openShopKinds: OpenShopKind[] = ['pharmacy', 'mudi', 'recharge', 'hotel'];
   const openShopCoords: Array<[number, number]> = [
-    [-13.9, 34.5],
-    [13.9, -34.5],
-    [34.5, -13.9],
-    [-34.5, 13.9],
+    [-13.4, 18.2],
+    [13.4, -18.2],
+    [18.2, -13.4],
+    [-18.2, 13.4],
   ];
   const openShops: CityCellOpenShopData[] = openShopCoords.map(([lx, lz], sIdx) => ({
     kind: openShopKinds[((templateKey + sIdx) % openShopKinds.length + openShopKinds.length) % openShopKinds.length],
@@ -5909,19 +6556,21 @@ export function createCityGridCell(
     cooldown: 0,
   }));
 
-  // Register Interactive Street Vendor Power-Up Kiosks & lightweight glowing road-shoulder beacons
-  const kioskRingGeo = new THREE.RingGeometry(0.95, 1.35, 18);
-  const kioskGemGeo = new THREE.OctahedronGeometry(0.32, 0);
-  const chaiBeaconMat = new THREE.MeshBasicMaterial({
-    color: 0x34d399,
+  // Grounded realistic painted curb zones & modest metal kiosk pennants (zero sci-fi neon gems)
+  const kioskRingGeo = new THREE.RingGeometry(0.95, 1.22, 18);
+  const kioskMarkerGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.42, 8);
+  const chaiBeaconMat = new THREE.MeshStandardMaterial({
+    color: 0x0f766e,
+    roughness: 0.72,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.36,
     side: THREE.DoubleSide,
   });
-  const muriBeaconMat = new THREE.MeshBasicMaterial({
-    color: 0xf97316,
+  const muriBeaconMat = new THREE.MeshStandardMaterial({
+    color: 0xb45309,
+    roughness: 0.72,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.36,
     side: THREE.DoubleSide,
   });
 
@@ -5938,11 +6587,11 @@ export function createCityGridCell(
 
     const roadRing = new THREE.Mesh(kioskRingGeo, bMat);
     roadRing.rotation.x = -Math.PI / 2;
-    roadRing.position.set(ks.roadX, 0.045, ks.roadZ);
+    roadRing.position.set(ks.roadX, 0.04, ks.roadZ);
     beaconGroup.add(roadRing);
 
-    const floatingGem = new THREE.Mesh(kioskGemGeo, bMat);
-    floatingGem.position.set(ks.x, 3.82, ks.z);
+    const floatingGem = new THREE.Mesh(kioskMarkerGeo, bMat);
+    floatingGem.position.set(ks.x, 3.65, ks.z);
     beaconGroup.add(floatingGem);
 
     group.add(beaconGroup);
@@ -5997,5 +6646,6 @@ export function createCityGridCell(
     vendorKiosks,
     lampBulbs,
     asphaltMats,
+    roadUniforms: infra.roadUniforms,
   };
 }

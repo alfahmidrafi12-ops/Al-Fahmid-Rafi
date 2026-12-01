@@ -830,6 +830,539 @@ class SoundEngine {
     });
   }
 
+  /** Animated Street Food Cart Audio Reaction ("ফুচকা-চানাচুর-সিঙ্গারা-চায়ের ডাক") */
+  public playVendorCall(kind: 'fuchka' | 'chanachur' | 'singara' | 'kettle_cha'): void {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    const now = this.ctx.currentTime;
+    if (kind === 'fuchka') {
+      // Crisp clay-plate & brass bowl chime ("টুং-টাং!")
+      [980, 1318.5, 1660].forEach((freq, i) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t = now + i * 0.065;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.16, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    } else if (kind === 'chanachur') {
+      // Rhythmic tin-can & spoon rattle ("ঠুন-ঠুন-ঠুন!")
+      [0, 0.09, 0.18].forEach((off, i) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t = now + off;
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(i % 2 === 0 ? 1120 : 1480, t);
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1600, t);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.085);
+      });
+    } else if (kind === 'singara') {
+      // Warm oil sizzle + vendor call bell
+      const bufSize = Math.floor(this.ctx.sampleRate * 0.26);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.2);
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'highpass';
+      bp.frequency.setValueAtTime(2400, now);
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.14, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.ctx.destination);
+      noise.start(now);
+
+      const chime = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      chime.type = 'sine';
+      chime.frequency.setValueAtTime(740, now + 0.04);
+      chime.frequency.exponentialRampToValueAtTime(988, now + 0.22);
+      cg.gain.setValueAtTime(0.14, now + 0.04);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      chime.connect(cg);
+      cg.connect(this.ctx.destination);
+      chime.start(now + 0.04);
+      chime.stop(now + 0.3);
+    } else {
+      // Kettle Cha steam whistle + ceramic cup clink
+      const whistle = this.ctx.createOscillator();
+      const wg = this.ctx.createGain();
+      whistle.type = 'sine';
+      whistle.frequency.setValueAtTime(1420, now);
+      whistle.frequency.linearRampToValueAtTime(1760, now + 0.16);
+      whistle.frequency.linearRampToValueAtTime(1640, now + 0.32);
+      wg.gain.setValueAtTime(0.001, now);
+      wg.gain.linearRampToValueAtTime(0.13, now + 0.04);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      whistle.connect(wg);
+      wg.connect(this.ctx.destination);
+      whistle.start(now);
+      whistle.stop(now + 0.36);
+
+      const clink = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      clink.type = 'triangle';
+      clink.frequency.setValueAtTime(2240, now + 0.12);
+      cg.gain.setValueAtTime(0.11, now + 0.12);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      clink.connect(cg);
+      cg.connect(this.ctx.destination);
+      clink.start(now + 0.12);
+      clink.stop(now + 0.25);
+    }
+  }
+
+  /** Metallic crunch + snapping spoke twang when player rickshaw breaks apart at 0 HP */
+  public playRickshawShatter(): void {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    const now = this.ctx.currentTime;
+    const bufSize = Math.floor(this.ctx.sampleRate * 0.48);
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 1.35);
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(880, now);
+    filter.frequency.exponentialRampToValueAtTime(260, now + 0.45);
+
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.48, now);
+    nGain.gain.exponentialRampToValueAtTime(0.005, now + 0.46);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.ctx.destination);
+    noise.start(now);
+
+    // Metallic wheel-spoke snap + frame crunch impacts
+    [195, 540, 1180].forEach((freq, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const t = now + idx * 0.055;
+      osc.type = idx === 0 ? 'triangle' : 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.34, t + 0.32);
+      g.gain.setValueAtTime(0.24, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.36);
+    });
+  }
+
+  private lastChainScreamTime = 0;
+
+  /** Authentic synthesized Bangla female distress shriek + startled crowd whistle for chain snatching */
+  public playChainSnatchScream(): void {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    const nowMs = Date.now();
+    if (nowMs - this.lastChainScreamTime < 4500) return;
+    this.lastChainScreamTime = nowMs;
+
+    const now = this.ctx.currentTime;
+    const crySegments: Array<[number, number, number, number]> = [
+      [0.0, 0.24, 620, 890],
+      [0.27, 0.34, 860, 560],
+      [0.66, 0.28, 720, 940],
+    ];
+    for (const [offset, dur, fStart, fEnd] of crySegments) {
+      const t = now + offset;
+      const carrier = this.ctx.createOscillator();
+      const vib = this.ctx.createOscillator();
+      const vibGain = this.ctx.createGain();
+      const formant = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+
+      carrier.type = 'sawtooth';
+      carrier.frequency.setValueAtTime(fStart, t);
+      carrier.frequency.linearRampToValueAtTime(fEnd, t + dur * 0.65);
+      carrier.frequency.exponentialRampToValueAtTime(fStart * 0.85, t + dur);
+
+      vib.type = 'sine';
+      vib.frequency.setValueAtTime(14, t);
+      vibGain.gain.setValueAtTime(28, t);
+      vib.connect(vibGain);
+      vibGain.connect(carrier.frequency);
+
+      formant.type = 'bandpass';
+      formant.frequency.setValueAtTime(1450, t);
+      formant.Q.setValueAtTime(2.6, t);
+
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.002, t + dur);
+
+      carrier.connect(formant);
+      formant.connect(g);
+      g.connect(this.ctx.destination);
+
+      carrier.start(t);
+      vib.start(t);
+      carrier.stop(t + dur + 0.02);
+      vib.stop(t + dur + 0.02);
+    }
+
+    const w = this.ctx.createOscillator();
+    const wg = this.ctx.createGain();
+    w.type = 'sine';
+    w.frequency.setValueAtTime(2350, now + 0.48);
+    w.frequency.linearRampToValueAtTime(2650, now + 0.62);
+    wg.gain.setValueAtTime(0.001, now + 0.48);
+    wg.gain.linearRampToValueAtTime(0.06, now + 0.51);
+    wg.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    w.connect(wg);
+    wg.connect(this.ctx.destination);
+    w.start(now + 0.48);
+    w.stop(now + 0.74);
+  }
+
+  private lastProtestChantTime = 0;
+
+  /**
+   * Energetic Dhaka street rally bullhorn megaphone + 60-person opposing crowd chants:
+   * - Faction A: "জয় বাংলা! শেখ হাসিনা আসবে!"
+   * - Faction B: "শেখ হাসিনা আসবে না!"
+   */
+  public playProtestChant(
+    sloganIndex = 0,
+    volumeScale = 1.0,
+    stage: 'standoff' | 'clash' = 'standoff'
+  ): void {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    const nowMs = Date.now();
+    if (nowMs - this.lastProtestChantTime < 2600) return;
+    this.lastProtestChantTime = nowMs;
+
+    const vScale = Math.max(0.22, Math.min(1.0, volumeScale));
+    dhakaRadio.duck(2200);
+
+    const isFactionB = Math.abs(sloganIndex) % 2 === 1;
+
+    // 1. Crisp Bengali Web Speech alternating between opposing sides ("আসবে!" vs "আসবে না!")
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const voices = window.speechSynthesis.getVoices();
+        const bnVoice = voices.find((v) => v.lang.toLowerCase().startsWith('bn'));
+        if (bnVoice && !window.speechSynthesis.speaking) {
+          const phrase =
+            stage === 'clash'
+              ? isFactionB
+                ? 'শেখ হাসিনা আসবে না! ধর ধর!'
+                : 'জয় বাংলা! শেখ হাসিনা আসবে!'
+              : isFactionB
+                ? 'শেখ হাসিনা আসবে না! আসবে না!'
+                : 'জয় বাংলা! শেখ হাসিনা আসবে!';
+          const utter = new SpeechSynthesisUtterance(phrase);
+          utter.voice = bnVoice;
+          utter.lang = bnVoice.lang;
+          utter.rate = stage === 'clash' ? 1.24 : 1.1;
+          utter.pitch = isFactionB ? 0.96 : 1.16;
+          utter.volume = 0.9 * vScale;
+          window.speechSynthesis.speak(utter);
+        }
+      } catch {}
+    }
+
+    const now = this.ctx.currentTime;
+
+    // 2. Hand-held Bullhorn Mic Switch Click
+    const clickOsc = this.ctx.createOscillator();
+    const clickGain = this.ctx.createGain();
+    clickOsc.type = 'square';
+    clickOsc.frequency.setValueAtTime(isFactionB ? 1650 : 1980, now);
+    clickOsc.frequency.exponentialRampToValueAtTime(720, now + 0.045);
+    clickGain.gain.setValueAtTime(0.05 * vScale, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    clickOsc.connect(clickGain);
+    clickGain.connect(this.ctx.destination);
+    clickOsc.start(now);
+    clickOsc.stop(now + 0.055);
+
+    // 3. Call-and-Response Leader Megaphone + 6-Voice Crowd Roar
+    const syllables: Array<[number, number, number, boolean]> = isFactionB
+      ? [
+          // Faction B lower/defiant cadence: "শেখ হা-সি-না আস-বে না!"
+          [0.06, 0.14, 240, false],
+          [0.22, 0.14, 270, false],
+          [0.38, 0.16, 295, false],
+          [0.58, 0.24, 340, true],
+          [0.86, 0.22, 310, true],
+          [1.14, 0.44, 260, true],
+        ]
+      : [
+          // Faction A rising cadence: "জ—য় বাং—লা! আস—বে!"
+          [0.06, 0.16, 305, false],
+          [0.24, 0.24, 365, false],
+          [0.54, 0.34, 430, true],
+          [0.94, 0.20, 325, true],
+          [1.18, 0.44, 455, true],
+        ];
+
+    for (const [off, dur, baseFreq, isCrowd] of syllables) {
+      const t = now + off;
+      const voices = isCrowd
+        ? [
+            baseFreq * 0.78,
+            baseFreq * 0.90,
+            baseFreq,
+            baseFreq * 1.09,
+            baseFreq * 1.21,
+            baseFreq * 1.35,
+          ]
+        : [baseFreq, baseFreq * 1.48];
+
+      for (let vi = 0; vi < voices.length; vi++) {
+        const freq = voices[vi];
+        const osc = this.ctx.createOscillator();
+        const bp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+
+        osc.type = isCrowd ? 'sawtooth' : vi === 0 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.linearRampToValueAtTime(freq * (isFactionB ? 0.96 : 1.08), t + dur * 0.55);
+
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(isCrowd ? 920 + vi * 70 : isFactionB ? 1320 : 1520, t);
+        bp.Q.setValueAtTime(isCrowd ? 1.45 : 3.0, t);
+
+        const peak = (isCrowd ? 0.036 : vi === 0 ? 0.08 : 0.035) * vScale;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(peak, t + 0.028);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+        osc.connect(bp);
+        bp.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+
+      if (isCrowd) {
+        const drum = this.ctx.createOscillator();
+        const dg = this.ctx.createGain();
+        drum.type = 'sine';
+        drum.frequency.setValueAtTime(118, t);
+        drum.frequency.exponentialRampToValueAtTime(52, t + 0.14);
+        dg.gain.setValueAtTime(0.11 * vScale, t);
+        dg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        drum.connect(dg);
+        dg.connect(this.ctx.destination);
+        drum.start(t);
+        drum.stop(t + 0.17);
+
+        const bufLen = Math.floor(this.ctx.sampleRate * dur);
+        const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          const env = Math.sin((i / bufLen) * Math.PI);
+          ch[i] = (Math.random() * 2 - 1) * env * 0.48;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(1120, t);
+        hp.Q.setValueAtTime(1.1, t);
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.085 * vScale, t);
+        ng.gain.exponentialRampToValueAtTime(0.002, t + dur);
+        src.connect(hp);
+        hp.connect(ng);
+        ng.connect(this.ctx.destination);
+        src.start(t);
+      }
+    }
+  }
+
+  private lastProtestClashSound = 0;
+
+  /**
+   * Authentic Dhaka street brawl ("ঠুস-ঠাস মারামারি") audio:
+   * - Crisp skin/cloth slap cracks ("ঠাস!") paired with deep punch chest thuds ("ঠুস!")
+   * - Sharp bamboo lathi clacks ("খটাস!"), brick/pavement shatter, whistles & Bengali shouts
+   */
+  public playProtestClashSound(volumeScale = 1.0): void {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    const nowMs = Date.now();
+    if (nowMs - this.lastProtestClashSound < 1050) return;
+    this.lastProtestClashSound = nowMs;
+
+    const vScale = Math.max(0.25, Math.min(1.0, volumeScale));
+    const now = this.ctx.currentTime;
+
+    // 1. Crisp Slap Crack + Heavy Body Punch ("ঠুস-ঠাস!") rapid exchange
+    const punchOffsets = [0.0, 0.13, 0.29, 0.41, 0.62, 0.76, 0.94];
+    punchOffsets.forEach((off, idx) => {
+      if (!this.ctx) return;
+      const t = now + off;
+
+      // Body thud ("ঠুস!")
+      const thud = this.ctx.createOscillator();
+      const thudGain = this.ctx.createGain();
+      thud.type = 'triangle';
+      thud.frequency.setValueAtTime(165 + (idx % 3) * 24, t);
+      thud.frequency.exponentialRampToValueAtTime(42, t + 0.085);
+      thudGain.gain.setValueAtTime(0.2 * vScale, t);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+      thud.connect(thudGain);
+      thudGain.connect(this.ctx.destination);
+      thud.start(t);
+      thud.stop(t + 0.1);
+
+      // Sharp slap/cloth snap transient ("ঠাস!")
+      const snapLen = Math.floor(this.ctx.sampleRate * 0.036);
+      const snapBuf = this.ctx.createBuffer(1, snapLen, this.ctx.sampleRate);
+      const sd = snapBuf.getChannelData(0);
+      for (let i = 0; i < snapLen; i++) {
+        sd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / snapLen, 2.2);
+      }
+      const snapSrc = this.ctx.createBufferSource();
+      snapSrc.buffer = snapBuf;
+      const snapBp = this.ctx.createBiquadFilter();
+      snapBp.type = 'bandpass';
+      snapBp.frequency.setValueAtTime(1550 + (idx % 3) * 340, t);
+      snapBp.Q.setValueAtTime(1.5, t);
+      const snapGain = this.ctx.createGain();
+      snapGain.gain.setValueAtTime(0.26 * vScale, t);
+      snapGain.gain.exponentialRampToValueAtTime(0.002, t + 0.035);
+      snapSrc.connect(snapBp);
+      snapBp.connect(snapGain);
+      snapGain.connect(this.ctx.destination);
+      snapSrc.start(t);
+    });
+
+    // 2. Bamboo Stick / Lathi Clacks ("বাঁশের লাঠির বাড়ি খটাস!")
+    [0.08, 0.36, 0.69, 0.88].forEach((off, idx) => {
+      if (!this.ctx) return;
+      const t = now + off;
+      const wood = this.ctx.createOscillator();
+      const wg = this.ctx.createGain();
+      wood.type = 'square';
+      wood.frequency.setValueAtTime(620 + idx * 75, t);
+      wood.frequency.exponentialRampToValueAtTime(240, t + 0.055);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(980, t);
+      bp.Q.setValueAtTime(3.2, t);
+      wg.gain.setValueAtTime(0.11 * vScale, t);
+      wg.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+      wood.connect(bp);
+      bp.connect(wg);
+      wg.connect(this.ctx.destination);
+      wood.start(t);
+      wood.stop(t + 0.075);
+    });
+
+    // 3. Panicked Crowd / Police Whistle Trill
+    [0.2, 0.84].forEach((off) => {
+      if (!this.ctx) return;
+      const t = now + off;
+      const w = this.ctx.createOscillator();
+      const wg = this.ctx.createGain();
+      w.type = 'sine';
+      w.frequency.setValueAtTime(2480, t);
+      w.frequency.linearRampToValueAtTime(2840, t + 0.1);
+      w.frequency.linearRampToValueAtTime(2420, t + 0.22);
+      wg.gain.setValueAtTime(0.001, t);
+      wg.gain.linearRampToValueAtTime(0.055 * vScale, t + 0.025);
+      wg.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      w.connect(wg);
+      wg.connect(this.ctx.destination);
+      w.start(t);
+      w.stop(t + 0.26);
+    });
+
+    // 4. Chaotic Multi-Person Shouting Bed + Brick Clatter
+    const dur = 1.1;
+    const bufLen = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      const env = Math.sin((i / bufLen) * Math.PI);
+      ch[i] = (Math.random() * 2 - 1) * env * 0.62;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(980, now);
+    bp.Q.setValueAtTime(1.1, now);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.16 * vScale, now);
+    ng.gain.exponentialRampToValueAtTime(0.004, now + dur);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(this.ctx.destination);
+    src.start(now);
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const voices = window.speechSynthesis.getVoices();
+        const bnVoice = voices.find((v) => v.lang.toLowerCase().startsWith('bn'));
+        if (bnVoice && !window.speechSynthesis.speaking) {
+          const cries = ['ধর ধর! মার শালাদের!', 'ঐ দে ইট! হঠা ওদের!', 'পালা পালা! মারামারি লেগে গেছে!'];
+          const utter = new SpeechSynthesisUtterance(cries[Math.floor(Math.random() * cries.length)]);
+          utter.voice = bnVoice;
+          utter.lang = bnVoice.lang;
+          utter.rate = 1.28;
+          utter.pitch = 1.12;
+          utter.volume = 0.9 * vScale;
+          window.speechSynthesis.speak(utter);
+        }
+      } catch {}
+    }
+  }
+
   /* -------------------------------------------------------------
    * DHAKA CITY AMBIENCE & DHAKA FM / RADIO SYSTEM
    * ------------------------------------------------------------- */
