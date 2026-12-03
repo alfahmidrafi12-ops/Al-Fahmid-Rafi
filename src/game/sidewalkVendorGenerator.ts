@@ -60,19 +60,64 @@ function buildBengaliSignTexture(
   ctx.lineWidth = 7;
   ctx.strokeRect(6, 6, 500, 148);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 30px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(title, 256, 74);
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
 
+  let titlePx = 31;
+  ctx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+  while (titlePx > 19 && ctx.measureText(title).width > 468) {
+    titlePx -= 2;
+    ctx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(title, 256, 70, 468);
+
+  let subPx = 21;
+  ctx.font = `600 ${subPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+  while (subPx > 14 && ctx.measureText(sub).width > 472) {
+    subPx -= 1;
+    ctx.font = `600 ${subPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+  }
   ctx.fillStyle = '#fef08a';
-  ctx.font = 'bold 21px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText(sub, 256, 122);
+  ctx.fillText(sub, 256, 118, 472);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = anisotropy;
+  tex.anisotropy = Math.max(8, anisotropy);
   return tex;
+}
+
+function createCrispStallSignboard(
+  width: number,
+  height: number,
+  tex: THREE.CanvasTexture,
+  frameHex: number = 0x1e293b
+): THREE.Group {
+  const grp = new THREE.Group();
+  const backing = new THREE.Mesh(
+    new THREE.BoxGeometry(width + 0.08, height + 0.06, 0.04),
+    new THREE.MeshStandardMaterial({ color: frameHex, roughness: 0.72, metalness: 0.22 })
+  );
+  grp.add(backing);
+
+  const faceGeo = new THREE.PlaneGeometry(width, height);
+  const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42 });
+
+  const front = new THREE.Mesh(faceGeo, faceMat);
+  front.position.z = 0.025;
+  grp.add(front);
+
+  const back = new THREE.Mesh(faceGeo, faceMat);
+  back.position.z = -0.025;
+  back.rotation.y = Math.PI;
+  grp.add(back);
+
+  return grp;
 }
 
 function getChaiSignTex(variant: number, anisotropy: number): THREE.CanvasTexture {
@@ -265,14 +310,13 @@ export function createChaiTongStallModel(
   bulb.position.set(0, 1.78, 0.35);
   stall.add(bulb);
 
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1.95, 0.44, 0.05),
-    new THREE.MeshStandardMaterial({
-      map: getChaiSignTex(variant, textures.asphalt.anisotropy),
-      roughness: 0.45,
-    })
+  const signMesh = createCrispStallSignboard(
+    1.92,
+    0.6,
+    getChaiSignTex(variant, textures.asphalt.anisotropy),
+    0x292524
   );
-  signMesh.position.set(0, 1.94, 0.68);
+  signMesh.position.set(0, 1.98, 0.72);
   stall.add(signMesh);
 
   return stall;
@@ -382,14 +426,13 @@ export function createFlowerShopModel(
   }
 
   // Bengali Flower Shop Signboard
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(2.15, 0.44, 0.05),
-    new THREE.MeshStandardMaterial({
-      map: getFlowerSignTex(variant, textures.asphalt.anisotropy),
-      roughness: 0.45,
-    })
+  const signMesh = createCrispStallSignboard(
+    2.08,
+    0.65,
+    getFlowerSignTex(variant, textures.asphalt.anisotropy),
+    0x14532d
   );
-  signMesh.position.set(0, 1.98, 0.62);
+  signMesh.position.set(0, 2.02, 0.72);
   shop.add(signMesh);
 
   // Seated Flower Seller ("ফুলের দোকানি") on stool behind floral tiers
@@ -476,14 +519,18 @@ export function createUniqueStreetVendorModel(
     umbrella.position.set(-0.78, 2.02, -0.35);
     group.add(umbrella);
 
-    const signMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 0.34, 0.05),
-      new THREE.MeshStandardMaterial({
-        map: getVendorSignTex(2, textures.asphalt.anisotropy),
-        roughness: 0.48,
-      })
+    [-0.38, 0.68].forEach((sx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.76, 6), wheelMat);
+      post.position.set(sx, 0.94, -0.44);
+      group.add(post);
+    });
+    const signMesh = createCrispStallSignboard(
+      1.44,
+      0.45,
+      getVendorSignTex(2, textures.asphalt.anisotropy),
+      0x3f2e21
     );
-    signMesh.position.set(0.15, 0.96, -0.44);
+    signMesh.position.set(0.15, 1.34, -0.44);
     group.add(signMesh);
 
     // Seated Book / Pan Hawker ("বই ও পান বিক্রেতা") behind stand
@@ -591,14 +638,13 @@ export function createUniqueStreetVendorModel(
     pot.position.set(-0.58, 0.96, 0.12);
     group.add(pot);
 
-    const signMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.34, 0.05),
-      new THREE.MeshStandardMaterial({
-        map: getVendorSignTex(0, textures.asphalt.anisotropy),
-        roughness: 0.45,
-      })
+    const signMesh = createCrispStallSignboard(
+      1.52,
+      0.475,
+      getVendorSignTex(0, textures.asphalt.anisotropy),
+      0x7f1d1d
     );
-    signMesh.position.set(0.12, 0.96, 0.52);
+    signMesh.position.set(0.05, 0.56, 0.56);
     group.add(signMesh);
   } else {
     // Green Coconuts & Mangoes Heap ("ডাব ও মৌসুমি ফল")
@@ -615,14 +661,13 @@ export function createUniqueStreetVendorModel(
       group.add(coco);
     }
 
-    const signMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.34, 0.05),
-      new THREE.MeshStandardMaterial({
-        map: getVendorSignTex(1, textures.asphalt.anisotropy),
-        roughness: 0.45,
-      })
+    const signMesh = createCrispStallSignboard(
+      1.52,
+      0.475,
+      getVendorSignTex(1, textures.asphalt.anisotropy),
+      0x0c4a6e
     );
-    signMesh.position.set(0.05, 0.96, 0.52);
+    signMesh.position.set(0.05, 0.56, 0.56);
     group.add(signMesh);
   }
 

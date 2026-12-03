@@ -122,7 +122,39 @@ function makeSignTex(
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
+}
+
+function createFramedSignBoard(
+  w: number,
+  h: number,
+  tex: THREE.Texture,
+  frameHex = 0x1e293b,
+  depth = 0.14,
+  doubleSided = false
+): THREE.Group {
+  const grp = new THREE.Group();
+  const backing = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.24, h + 0.18, depth),
+    new THREE.MeshStandardMaterial({ color: frameHex, roughness: 0.58, metalness: 0.38 })
+  );
+  grp.add(backing);
+
+  const faceGeo = new THREE.PlaneGeometry(w, h);
+  const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.56 });
+
+  const front = new THREE.Mesh(faceGeo, faceMat);
+  front.position.z = depth / 2 + 0.02;
+  grp.add(front);
+
+  if (doubleSided) {
+    const back = new THREE.Mesh(faceGeo, faceMat);
+    back.position.z = -depth / 2 - 0.02;
+    back.rotation.y = Math.PI;
+    grp.add(back);
+  }
+  return grp;
 }
 
 /**
@@ -863,14 +895,12 @@ export function createMixedUseMidriseModel(
     building.add(slabRing);
   }
 
-  // Projecting corner horizontal double-sided signboard box (no squished vertical stretch)
+  // Projecting corner double-sided 4:1 signboard framed cleanly on side bracket
   if (!cachedBladeSignPlaza) {
     cachedBladeSignPlaza = makeSignTex('#1e3a8a', '#cbd5e1', 'একাডেমিক টাওয়ার', 'ব্যাংক · কোচিং · অফিস', 'COMMERCIAL PLAZA', false);
   }
-  const bladeSign = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 1.45, 4.2),
-    new THREE.MeshStandardMaterial({ map: cachedBladeSignPlaza, roughness: 0.56 })
-  );
+  const bladeSign = createFramedSignBoard(4.0, 1.0, cachedBladeSignPlaza, 0x1e293b, 0.14, true);
+  bladeSign.rotation.y = Math.PI / 2;
   bladeSign.position.set(width / 2 + 0.36, 8.6, depth / 2 - 1.4);
   building.add(bladeSign);
 
@@ -886,17 +916,14 @@ export function createMixedUseMidriseModel(
   waterTank.position.set(-width * 0.28, height + 1.45, -depth * 0.2);
   building.add(waterTank);
 
-  // Rooftop steel billboard structure (classic Dhaka rooftop hoarding)
+  // Rooftop steel billboard structure (classic Dhaka rooftop hoarding, exact 4:1 double-sided)
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.5 });
   [-3.8, 3.8].forEach((px) => {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.8, 6), steelMat);
     leg.position.set(px, height + 2.3, depth / 2 - 0.6);
     building.add(leg);
   });
-  const adBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(9.2, 2.8, 0.18),
-    new THREE.MeshStandardMaterial({ map: cachedRooftopAdSign, roughness: 0.58 })
-  );
+  const adBoard = createFramedSignBoard(9.2, 2.3, cachedRooftopAdSign, 0x334155, 0.18, true);
   adBoard.position.set(0, height + 3.0, depth / 2 - 0.55);
   building.add(adBoard);
 
@@ -1087,11 +1114,8 @@ export function createDhakaSchoolCollegeModel(
   roofCap.position.set(0, height + 0.25, 0.9);
   building.add(roofCap);
 
-  const signMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(9.6, 2.3),
-    new THREE.MeshStandardMaterial({ map: cachedCollegeSign, roughness: 0.62 })
-  );
-  signMesh.position.set(0, height - 1.2, depth / 2 + 1.92);
+  const signMesh = createFramedSignBoard(9.2, 2.3, cachedCollegeSign, 0x14532d, 0.14, false);
+  signMesh.position.set(0, height - 1.2, depth / 2 + 2.02);
   building.add(signMesh);
 
   // Side classroom windows (±X) & rooftop school clock pediment + flagpole
@@ -1279,11 +1303,8 @@ export function createStreetRestaurantHotelModel(textures: ProceduralTexturePack
   redWrap.position.set(-3.2, 0.88, depth / 2 + 1.35);
   building.add(redWrap);
 
-  const signMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.2, 2.2),
-    new THREE.MeshStandardMaterial({ map: cachedBiryaniSign, roughness: 0.62 })
-  );
-  signMesh.position.set(0, 4.4, depth / 2 + 0.08);
+  const signMesh = createFramedSignBoard(8.2, 2.05, cachedBiryaniSign, 0x7c2d12, 0.14, false);
+  signMesh.position.set(0, 4.45, depth / 2 + 0.14);
   building.add(signMesh);
 
   const darkWinMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.24, metalness: 0.35 });
@@ -1374,11 +1395,8 @@ export function createCityClinicHospitalModel(textures: ProceduralTexturePack): 
   accent.position.set(-5.2, height / 2, depth / 2 + 0.1);
   building.add(accent);
 
-  const signMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.6, 2.3),
-    new THREE.MeshStandardMaterial({ map: cachedHospitalSign, roughness: 0.58 })
-  );
-  signMesh.position.set(1.4, 13.6, depth / 2 + 0.08);
+  const signMesh = createFramedSignBoard(8.6, 2.15, cachedHospitalSign, 0x0f172a, 0.14, false);
+  signMesh.position.set(1.4, 13.6, depth / 2 + 0.14);
   building.add(signMesh);
 
   for (let floor = 1; floor <= 4; floor++) {
@@ -1681,11 +1699,8 @@ export function createBuetCampusAcademicModel(
   cupola.position.set(0, height + 2.35, 0);
   building.add(cupola);
 
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(10.2, 2.1, 0.16),
-    new THREE.MeshStandardMaterial({ map: cachedBuetSign, roughness: 0.62 })
-  );
-  signMesh.position.set(0, 4.15, frontZ + 1.15);
+  const signMesh = createFramedSignBoard(9.6, 2.4, cachedBuetSign, 0x451a03, 0.16, false);
+  signMesh.position.set(0, 4.25, frontZ + 1.22);
   building.add(signMesh);
 
   // Side heritage wood-shuttered windows (±X) & twin corner roof mini-turrets
@@ -1789,11 +1804,8 @@ export function createDhakaHighriseGlassBankModel(
   atmCanopy.position.set(0, 3.35, depth / 2 + 1.0);
   building.add(atmCanopy);
 
-  const bankSign = new THREE.Mesh(
-    new THREE.BoxGeometry(10.6, 2.15, 0.18),
-    new THREE.MeshStandardMaterial({ map: cachedGlassBankSign, roughness: 0.52 })
-  );
-  bankSign.position.set(0, 4.65, depth / 2 + 0.25);
+  const bankSign = createFramedSignBoard(10.0, 2.5, cachedGlassBankSign, 0x0f172a, 0.16, false);
+  bankSign.position.set(0, 4.75, depth / 2 + 0.34);
   building.add(bankSign);
 
   // Stepped rooftop crown penthouse, HVAC chillers & telecom mast
@@ -1886,18 +1898,8 @@ export function createDhakaTinShedBazaarRowModel(
   building.add(rack);
 
   // Front eave fascia signboard cleanly mounted in front of pitched tin roof (never sliced by roofPitch)
-  const signBack = new THREE.Mesh(
-    new THREE.BoxGeometry(8.9, 2.15, 0.12),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.45 })
-  );
-  signBack.position.set(0, wallH - 0.48, depth / 2 + 1.98);
-  building.add(signBack);
-
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(8.6, 2.0, 0.08),
-    new THREE.MeshStandardMaterial({ map: cachedTinMarketSign, roughness: 0.62 })
-  );
-  signMesh.position.set(0, wallH - 0.48, depth / 2 + 2.06);
+  const signMesh = createFramedSignBoard(8.4, 2.1, cachedTinMarketSign, 0x1e293b, 0.14, false);
+  signMesh.position.set(0, wallH - 0.45, depth / 2 + 2.04);
   building.add(signMesh);
 
   // Seated Hawkers Bazaar Shopkeepers & counters under the tin-shed awning!
@@ -1986,18 +1988,8 @@ export function createDhakaBusCounterPumpModel(
     building.add(dispenser);
   });
 
-  const signBack = new THREE.Mesh(
-    new THREE.BoxGeometry(10.8, 2.05, 0.12),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 })
-  );
-  signBack.position.set(0, 4.9, 4.82);
-  building.add(signBack);
-
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(10.4, 1.9, 0.08),
-    new THREE.MeshStandardMaterial({ map: cachedBusCounterSign, roughness: 0.58 })
-  );
-  signMesh.position.set(0, 4.9, 4.90);
+  const signMesh = createFramedSignBoard(9.6, 2.4, cachedBusCounterSign, 0x0f172a, 0.14, false);
+  signMesh.position.set(0, 4.95, 4.92);
   building.add(signMesh);
 
   return building;
@@ -2133,16 +2125,20 @@ export function createDhakaOpenShopModel(
 
   // Exterior rainwater PVC drainpipe tucked down left corner pier
   const drainPipe = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055, 0.055, h + 3.6, 6),
+    new THREE.CylinderGeometry(0.055, 0.055, h + 5.0, 6),
     new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 })
   );
-  drainPipe.position.set(-w / 2 - 0.06, floorY + (h + 3.6) / 2, d / 2 - 0.16);
+  drainPipe.position.set(-w / 2 - 0.06, floorY + (h + 5.0) / 2, d / 2 - 0.16);
   shop.add(drainPipe);
 
-  // Ceiling slab + 2nd-floor Dhaka upper residential apartment with iron-grilled balcony & Gazi tank
+  // Ceiling slab + clean fascia spandrel beam + 2nd-floor Dhaka apartment elevated clear of main shop signboard
   const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.32, d + 0.6), trimWallMat);
   roof.position.set(0, floorY + h + 0.14, 0.16);
   shop.add(roof);
+
+  const fasciaSpandrel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 1.48, 0.34), outerWallMat);
+  fasciaSpandrel.position.set(0, floorY + h + 0.80, d / 2 - 0.04);
+  shop.add(fasciaSpandrel);
 
   const upperBlock = new THREE.Mesh(
     new THREE.BoxGeometry(w, 3.6, d - 0.32),
@@ -2152,34 +2148,34 @@ export function createDhakaOpenShopModel(
       roughness: 0.86,
     })
   );
-  upperBlock.position.set(0, floorY + h + 2.08, -0.16);
+  upperBlock.position.set(0, floorY + h + 3.44, -0.16);
   upperBlock.castShadow = true;
   shop.add(upperBlock);
 
   const parapetCap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.28, 0.3, d - 0.04), trimWallMat);
-  parapetCap.position.set(0, floorY + h + 4.02, -0.16);
+  parapetCap.position.set(0, floorY + h + 5.38, -0.16);
   shop.add(parapetCap);
 
-  // Upper 2nd-floor Dhaka balcony slab, half-wall, iron grill & recessed sliding window
+  // Upper 2nd-floor Dhaka balcony slab, half-wall, iron grill & recessed sliding window (elevated cleanly above signboard!)
   const balcSlab = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.18, 1.05), trimWallMat);
-  balcSlab.position.set(0.65, floorY + h + 0.36, d / 2 + 0.22);
+  balcSlab.position.set(0.65, floorY + h + 1.72, d / 2 + 0.22);
   shop.add(balcSlab);
 
   const balcWall = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.56, 0.12), outerWallMat);
-  balcWall.position.set(0.65, floorY + h + 0.7, d / 2 + 0.68);
+  balcWall.position.set(0.65, floorY + h + 2.06, d / 2 + 0.68);
   shop.add(balcWall);
 
   for (let gx = -0.8; gx <= 2.1; gx += 0.58) {
     const gBar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.35, 5), darkIronMat);
-    gBar.position.set(gx, floorY + h + 1.62, d / 2 + 0.68);
+    gBar.position.set(gx, floorY + h + 2.98, d / 2 + 0.68);
     shop.add(gBar);
   }
   const balcRail = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.06, 0.08), darkIronMat);
-  balcRail.position.set(0.65, floorY + h + 2.3, d / 2 + 0.68);
+  balcRail.position.set(0.65, floorY + h + 3.66, d / 2 + 0.68);
   shop.add(balcRail);
 
   const upperWin = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.55), glassMat);
-  upperWin.position.set(0.65, floorY + h + 1.55, d / 2 - 0.28);
+  upperWin.position.set(0.65, floorY + h + 2.91, d / 2 - 0.28);
   shop.add(upperWin);
 
   // Split AC outdoor box or Gazi rooftop water tank on upper apartment
@@ -2188,14 +2184,14 @@ export function createDhakaOpenShopModel(
       new THREE.BoxGeometry(0.68, 0.46, 0.34),
       new THREE.MeshStandardMaterial({ color: 0xd8dde2, roughness: 0.52 })
     );
-    acBox.position.set(-1.9, floorY + h + 1.75, d / 2 + 0.14);
+    acBox.position.set(-1.9, floorY + h + 3.11, d / 2 + 0.14);
     shop.add(acBox);
   }
   const gaziTank = new THREE.Mesh(
     new THREE.CylinderGeometry(0.68, 0.72, 1.25, 10),
     new THREE.MeshStandardMaterial({ color: s % 2 === 0 ? 0x111827 : 0x0369a1, roughness: 0.62 })
   );
-  gaziTank.position.set(-1.6, floorY + h + 4.78, -0.6);
+  gaziTank.position.set(-1.6, floorY + h + 6.14, -0.6);
   shop.add(gaziTank);
 
   // 3. Rolled-up Corrugated Steel Shutter Drum, Lower Lip Apron & Center Pull Handle
@@ -2505,63 +2501,54 @@ export function createDhakaOpenShopModel(
     new THREE.BoxGeometry(w + 0.44, 0.11, 1.72),
     new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.65 })
   );
-  awning.position.set(0, floorY + 3.22, d / 2 + 0.78);
+  awning.position.set(0, floorY + 2.98, d / 2 + 0.78);
   awning.rotation.x = 0.24;
   shop.add(awning);
 
   const awningFlap = new THREE.Mesh(
-    new THREE.BoxGeometry(w + 0.44, 0.28, 0.04),
+    new THREE.BoxGeometry(w + 0.44, 0.26, 0.04),
     new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.72 })
   );
-  awningFlap.position.set(0, floorY + 2.89, d / 2 + 1.6);
+  awningFlap.position.set(0, floorY + 2.66, d / 2 + 1.6);
   shop.add(awningFlap);
 
   [-w * 0.44, w * 0.44].forEach((bx) => {
     const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.45), darkIronMat);
-    bracket.position.set(bx, floorY + 2.94, d / 2 + 0.68);
+    bracket.position.set(bx, floorY + 2.7, d / 2 + 0.68);
     bracket.rotation.x = 0.24;
     shop.add(bracket);
   });
 
-  // 10. Steel-Framed Main "খোলা দোকান" Fascia Signboard + Physical Lamp Arm Hoods + Projecting Side-Blade Sign
+  // 10. Steel-Framed Main "খোলা দোকান" Fascia Signboard (4.8:1 exact match, cleanly below 2nd-floor balcony) + Projecting Double-Sided Blade Sign
   const signBracketMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.5 });
   [-w * 0.36, w * 0.36].forEach((bx) => {
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.56), signBracketMat);
-    strut.position.set(bx, floorY + h + 0.32, d / 2 + 0.24);
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.36), signBracketMat);
+    strut.position.set(bx, floorY + h + 0.62, d / 2 + 0.16);
     shop.add(strut);
   });
 
-  const signBack = new THREE.Mesh(new THREE.BoxGeometry(w - 0.05, 1.36, 0.1), signBracketMat);
-  signBack.position.set(0, floorY + h + 0.42, d / 2 + 0.52);
-  shop.add(signBack);
-
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(w - 0.22, 1.24, 0.06),
-    new THREE.MeshStandardMaterial({ map: textures.openShopSigns[idx], roughness: 0.56 })
-  );
-  signMesh.position.set(0, floorY + h + 0.42, d / 2 + 0.58);
-  shop.add(signMesh);
+  const openSignBoard = createFramedSignBoard(6.14, 1.28, textures.openShopSigns[idx], 0x1e293b, 0.12, false);
+  openSignBoard.position.set(0, floorY + h + 0.62, d / 2 + 0.36);
+  shop.add(openSignBoard);
 
   // Two compact physical signboard lamp goose-neck brackets (zero glow/bloom!)
   [-1.8, 1.8].forEach((lx) => {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.45), darkIronMat);
-    arm.position.set(lx, floorY + h + 1.15, d / 2 + 0.72);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.42), darkIronMat);
+    arm.position.set(lx, floorY + h + 1.4, d / 2 + 0.54);
     shop.add(arm);
     const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.12, 8), darkIronMat);
-    hood.position.set(lx, floorY + h + 1.09, d / 2 + 0.92);
+    hood.position.set(lx, floorY + h + 1.34, d / 2 + 0.72);
     hood.rotation.x = 0.45;
     shop.add(hood);
   });
 
-  // Double-sided projecting side blade sign ("খোলা ফার্মেসি / বিকাশ / চা") visible down the avenue!
+  // Double-sided 1:2 projecting side blade sign ("খোলা ফার্মেসি / বিকাশ / চা") readable from both directions!
   const bladeStrut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.75), darkIronMat);
   bladeStrut.position.set(-w / 2 - 0.12, floorY + 2.85, d / 2 + 0.48);
   shop.add(bladeStrut);
 
-  const bladeSign = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 1.45, 0.78),
-    new THREE.MeshStandardMaterial({ map: textures.openShopBladeSigns[idx], roughness: 0.54 })
-  );
+  const bladeSign = createFramedSignBoard(0.68, 1.36, textures.openShopBladeSigns[idx], 0x1e293b, 0.08, true);
+  bladeSign.rotation.y = Math.PI / 2;
   bladeSign.position.set(-w / 2 - 0.12, floorY + 2.22, d / 2 + 0.62);
   shop.add(bladeSign);
 
@@ -2685,11 +2672,8 @@ export function createBoutiqueHotelConventionModel(
   hotel.add(loungeRoof);
 
   const signTex = cachedBoutiqueHotelSigns[v % cachedBoutiqueHotelSigns.length];
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(11.6, 2.35, 0.18),
-    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.52 })
-  );
-  signMesh.position.set(0, height - 1.35, depth / 2 + 0.25);
+  const signMesh = createFramedSignBoard(11.2, 2.8, signTex, 0x451a03, 0.16, false);
+  signMesh.position.set(0, height - 1.45, depth / 2 + 0.34);
   hotel.add(signMesh);
 
   return hotel;
@@ -2776,11 +2760,15 @@ export function createTowerCraneConstructionSiteModel(
   frontFence.position.set(0, 1.15, depth / 2 + 1.15);
   site.add(frontFence);
 
-  const siteSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.8, 1.85),
-    new THREE.MeshStandardMaterial({ map: cachedConstructionSigns[v % cachedConstructionSigns.length], roughness: 0.65 })
+  const siteSign = createFramedSignBoard(
+    7.6,
+    1.9,
+    cachedConstructionSigns[v % cachedConstructionSigns.length],
+    0x1e293b,
+    0.1,
+    false
   );
-  siteSign.position.set(0, 1.25, depth / 2 + 1.24);
+  siteSign.position.set(0, 1.25, depth / 2 + 1.3);
   site.add(siteSign);
 
   // Stacked red brick & coarse sand heap inside hoarding corner
@@ -3066,21 +3054,15 @@ export function createDhakaCinemaHallModel(
   marqueeTrim.position.set(0, 4.58, depth / 2 + 1.4);
   cinema.add(marqueeTrim);
 
-  // Giant Upper Hand-Painted Movie Billboard Facade
+  // Giant Upper Hand-Painted Movie Billboard Facade (pushed cleanly in front of vertical fins)
   const posterTex = textures.billboards[v % textures.billboards.length];
-  const movieBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(10.8, 5.2, 0.22),
-    new THREE.MeshStandardMaterial({ map: posterTex, roughness: 0.68 })
-  );
-  movieBoard.position.set(0, 8.6, depth / 2 + 0.26);
+  const movieBoard = createFramedSignBoard(10.6, 5.1, posterTex, 0x1e293b, 0.16, false);
+  movieBoard.position.set(0, 8.6, depth / 2 + 0.6);
   cinema.add(movieBoard);
 
-  // Rooftop Cinema Crown Sign
-  const crown = new THREE.Mesh(
-    new THREE.BoxGeometry(11.6, 2.3, 0.3),
-    new THREE.MeshStandardMaterial({ map: cachedCinemaSign, roughness: 0.58 })
-  );
-  crown.position.set(0, height + 1.15, depth / 2 - 0.3);
+  // Rooftop Cinema Crown Sign (4:1 double-sided, clear of facade fins)
+  const crown = createFramedSignBoard(9.6, 2.4, cachedCinemaSign, 0x1e293b, 0.2, true);
+  crown.position.set(0, height + 1.25, depth / 2 + 0.18);
   cinema.add(crown);
 
   // Ticket booth glass bays at ground entrance
@@ -3169,18 +3151,12 @@ export function createDhakaCoachingDiagnosticModel(
   hub.add(stairGlass);
 
   // Stacked iconic Dhaka facade billboards across 2nd & 4th floor levels
-  const boardA = new THREE.Mesh(
-    new THREE.BoxGeometry(9.4, 2.25, 0.22),
-    new THREE.MeshStandardMaterial({ map: cachedCoachingSigns[0], roughness: 0.58 })
-  );
-  boardA.position.set(-1.1, 6.2, depth / 2 + 0.18);
+  const boardA = createFramedSignBoard(9.2, 2.3, cachedCoachingSigns[0], 0x0f172a, 0.16, false);
+  boardA.position.set(-1.1, 6.2, depth / 2 + 0.22);
   hub.add(boardA);
 
-  const boardB = new THREE.Mesh(
-    new THREE.BoxGeometry(9.4, 2.25, 0.22),
-    new THREE.MeshStandardMaterial({ map: cachedCoachingSigns[1], roughness: 0.58 })
-  );
-  boardB.position.set(-1.1, 11.4, depth / 2 + 0.18);
+  const boardB = createFramedSignBoard(9.2, 2.3, cachedCoachingSigns[1], 0x0f172a, 0.16, false);
+  boardB.position.set(-1.1, 11.4, depth / 2 + 0.22);
   hub.add(boardB);
 
   // Ground shutters + colorful corner accent band
@@ -3275,11 +3251,8 @@ export function createDhakaCommunityMosqueArcadeModel(
   groundShop.position.set(0, 1.45, depth / 2 + 0.08);
   masjid.add(groundShop);
 
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(9.2, 1.55, 0.16),
-    new THREE.MeshStandardMaterial({ map: cachedMosqueSign, roughness: 0.6 })
-  );
-  signMesh.position.set(0, 3.65, depth / 2 + 0.18);
+  const signMesh = createFramedSignBoard(8.8, 2.2, cachedMosqueSign, 0x064e3b, 0.14, false);
+  signMesh.position.set(0, 4.05, depth / 2 + 0.20);
   masjid.add(signMesh);
 
   // Central bulbous dome & gold crescent spire

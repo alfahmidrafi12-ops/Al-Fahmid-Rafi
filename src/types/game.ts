@@ -36,7 +36,7 @@ export const DRIVER_PROFILES: Record<DriverId, DriverProfile> = {
     nameBn: 'ওবায়দুল কাদের',
     subtitleBn: 'সাদা পাঞ্জাবি, মুজিব কোট ও কালো চশমা',
     perkBn: 'ভিআইপি বেল শকওয়েভ (+৩০% রেঞ্জ)',
-    avatarUrl: '/assets/aistudio/WhatsApp_Image_2026-10-25_at_1.33.47_PM_72f9cad8.jpeg',
+    avatarUrl: `${import.meta.env.BASE_URL}assets/aistudio/WhatsApp_Image_2026-10-25_at_1.33.47_PM_72f9cad8.jpeg`,
     panjabiColor: 0xf8fafc,
     vestColor: 0x1e293b,
     hasSunglasses: true,

@@ -41,23 +41,53 @@ function makeOfficeSignTexture(
   }
 
   const cx = crestColor ? 276 : 256;
+  const maxW = crestColor ? 416 : 476;
   ctx.textAlign = 'center';
 
   ctx.fillStyle = '#e2e8f0';
   ctx.font = 'bold 20px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText(topLine, cx, 48);
+  ctx.fillText(topLine, cx, 48, maxW);
 
+  let titlePx = 34;
+  ctx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+  while (titlePx > 22 && ctx.measureText(title).width > maxW) {
+    titlePx -= 2;
+    ctx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+  }
   ctx.fillStyle = '#fef08a';
-  ctx.font = 'bold 34px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText(title, cx, 104);
+  ctx.fillText(title, cx, 104, maxW);
 
   ctx.fillStyle = '#bae6fd';
   ctx.font = 'bold 18px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText(sub, cx, 148);
+  ctx.fillText(sub, cx, 148, maxW);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
+}
+
+function createFramedOfficeSign(
+  w: number,
+  h: number,
+  tex: THREE.Texture,
+  frameHex = 0x1e293b,
+  depth = 0.16
+): THREE.Group {
+  const grp = new THREE.Group();
+  const backing = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.28, h + 0.2, depth),
+    new THREE.MeshStandardMaterial({ color: frameHex, roughness: 0.56, metalness: 0.42 })
+  );
+  grp.add(backing);
+
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.48 })
+  );
+  face.position.z = depth / 2 + 0.025;
+  grp.add(face);
+  return grp;
 }
 
 function createCourtPlaqueTexture(): THREE.CanvasTexture {
@@ -95,18 +125,19 @@ function createCourtPlaqueTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 26px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('গণপ্রজাতন্ত্রী বাংলাদেশ সরকার', 256, 128);
+  ctx.fillText('গণপ্রজাতন্ত্রী বাংলাদেশ সরকার', 256, 128, 464);
 
   ctx.fillStyle = '#fef08a';
-  ctx.font = 'bold 32px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText('ঢাকা জেলা ও দায়রা জজ আদালত', 256, 172);
+  ctx.font = 'bold 31px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  ctx.fillText('ঢাকা জেলা ও দায়রা জজ আদালত', 256, 172, 464);
 
   ctx.fillStyle = '#93c5fd';
-  ctx.font = 'bold 20px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText('DHAKA DISTRICT & SESSIONS JUDGE COURT', 256, 212);
+  ctx.font = 'bold 19px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  ctx.fillText('DHAKA DISTRICT & SESSIONS JUDGE COURT', 256, 212, 464);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -142,18 +173,19 @@ function createSecretariatPlaqueTexture(variant: number): THREE.CanvasTexture {
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 24px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText('গণপ্রজাতন্ত্রী বাংলাদেশ সরকার', 256, 114);
+  ctx.fillText('গণপ্রজাতন্ত্রী বাংলাদেশ সরকার', 256, 114, 468);
 
   ctx.fillStyle = '#fef08a';
   ctx.font = 'bold 34px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText(title, 256, 162);
+  ctx.fillText(title, 256, 162, 468);
 
   ctx.fillStyle = '#a7f3d0';
-  ctx.font = 'bold 20px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-  ctx.fillText(sub, 256, 206);
+  ctx.font = 'bold 19px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  ctx.fillText(sub, 256, 206, 468);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -495,9 +527,8 @@ export function createJudgeCourtModel(textures: ProceduralTexturePack): THREE.Gr
   scalesBeam.position.set(0, 10.7, 7.32);
   court.add(scalesBeam);
 
-  const courtPlaqueMat = new THREE.MeshStandardMaterial({ map: getCourtPlaque(), roughness: 0.3, metalness: 0.2 });
-  const plaqueMesh = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 2.2), courtPlaqueMat);
-  plaqueMesh.position.set(0, 6.8, 5.85);
+  const plaqueMesh = createFramedOfficeSign(6.8, 3.4, getCourtPlaque(), 0x1e293b, 0.14);
+  plaqueMesh.position.set(0, 7.8, 6.05);
   court.add(plaqueMesh);
 
   const doorFrame = new THREE.Mesh(
@@ -659,13 +690,8 @@ export function createSecretariatOfficeModel(
     office.add(flag);
   }
 
-  const secPlaqueMat = new THREE.MeshStandardMaterial({
-    map: getSecretariatPlaque(variant),
-    roughness: 0.3,
-    metalness: 0.2,
-  });
-  const secPlaque = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.0), secPlaqueMat);
-  secPlaque.position.set(0, 4.9, 11.85);
+  const secPlaque = createFramedOfficeSign(6.8, 3.4, getSecretariatPlaque(variant), 0x1e293b, 0.16);
+  secPlaque.position.set(0, 5.95, 11.95);
   office.add(secPlaque);
 
   const entranceGlass = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.3), darkGlassMat);
@@ -796,9 +822,8 @@ export function createCommercialBankTowerModel(
   crownBand.position.set(0, h - 0.55, 0);
   tower.add(crownBand);
 
-  const signMat = new THREE.MeshStandardMaterial({ map: getBankSign(v), roughness: 0.55 });
-  const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(16.2, 2.9), signMat);
-  signMesh.position.set(0, h - 2.3, d / 2 + 0.25);
+  const signMesh = createFramedOfficeSign(12.8, 4.8, getBankSign(v), 0x0f172a, 0.16);
+  signMesh.position.set(0, h - 3.2, d / 2 + 0.36);
   tower.add(signMesh);
 
   // Ground Floor Double-Height Executive Atrium, Revolving Door & Security Bollards
@@ -946,9 +971,8 @@ export function createBarAssociationChamberModel(textures: ProceduralTexturePack
   parapet.position.set(0, h + 0.4, 0);
   building.add(parapet);
 
-  const plaqueMat = new THREE.MeshStandardMaterial({ map: getBarPlaque(), roughness: 0.58 });
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 3.0), plaqueMat);
-  plaque.position.set(0, 9.4, 5.18);
+  const plaque = createFramedOfficeSign(8.0, 3.0, getBarPlaque(), 0x1e293b, 0.14);
+  plaque.position.set(0, 9.35, 6.95);
   building.add(plaque);
 
   [-7, -3, 3, 7].forEach((dx) => {
@@ -1035,9 +1059,8 @@ export function createTaxAndBankAnnexModel(textures: ProceduralTexturePack): THR
   revolving.position.set(0, 1.3, 6.1);
   building.add(revolving);
 
-  const plaqueMat = new THREE.MeshStandardMaterial({ map: getTaxPlaque(), roughness: 0.55 });
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.8), plaqueMat);
-  plaque.position.set(0, 5.4, 6.15);
+  const plaque = createFramedOfficeSign(8.0, 3.0, getTaxPlaque(), 0x334155, 0.14);
+  plaque.position.set(0, 5.5, d / 2 + 0.36);
   building.add(plaque);
 
   const atmBooth = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.8, 1.8), atmMat);
@@ -1147,11 +1170,8 @@ export function createItTechHubTowerModel(
   canopy.position.set(0, 4.1, 6.8);
   tower.add(canopy);
 
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(10.8, 2.4, 0.16),
-    new THREE.MeshStandardMaterial({ map: getItHubSign(v), roughness: 0.55 })
-  );
-  signMesh.position.set(-0.6, 6.7, 4.75);
+  const signMesh = createFramedOfficeSign(9.6, 3.6, getItHubSign(v), 0x0f172a, 0.16);
+  signMesh.position.set(-0.6, 7.1, 5.05);
   tower.add(signMesh);
 
   // Rooftop telecom mast & chiller boxes
@@ -1261,11 +1281,8 @@ export function createGovtMunicipalityOfficeModel(
     bldg.add(col);
   });
 
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(8.6, 2.25, 0.16),
-    new THREE.MeshStandardMaterial({ map: getNagarSign(v), roughness: 0.6 })
-  );
-  signMesh.position.set(0, 5.2, d / 2 + 0.38);
+  const signMesh = createFramedOfficeSign(8.0, 3.0, getNagarSign(v), 0x1e293b, 0.16);
+  signMesh.position.set(0, 5.65, d / 2 + 0.52);
   bldg.add(signMesh);
 
   // Rooftop flagpole & blue Gazi water tanks
@@ -1383,11 +1400,8 @@ export function createGarmentExportOfficeFactoryModel(
   }
 
   // Top fascia signboard
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(11.6, 2.1, 0.16),
-    new THREE.MeshStandardMaterial({ map: getGarmentSign(v), roughness: 0.58 })
-  );
-  signMesh.position.set(0, h - 0.9, d / 2 + 0.18);
+  const signMesh = createFramedOfficeSign(9.6, 3.6, getGarmentSign(v), 0x1e293b, 0.16);
+  signMesh.position.set(0, h - 2.0, d / 2 + 0.30);
   bldg.add(signMesh);
 
   // Rooftop exhaust vents & water tanks

@@ -34,6 +34,7 @@ import {
   createDhakaKiteFlock,
   createDhakaMetroTrainModel,
   createDhakaMotorcycleModel,
+  createDhakaPigeonFlock,
   createDhakaTruckModel,
   createDriverModel,
   createFirstBuildingElectionBannerModel,
@@ -50,6 +51,7 @@ import {
   KiteRig,
   MobRig,
   PedestrianRig,
+  PigeonBirdRig,
   RickshawRig,
   RoadHazardKind,
   RoadShaderUniforms,
@@ -169,7 +171,10 @@ interface CityCell {
   crossingNameBn: string;
   playerViolated: boolean;
   playerRewarded: boolean;
+  firstBldgBanner?: THREE.Group;
 }
+
+type TrafficPersonality = 'cautious' | 'weaver' | 'blocker' | 'interceptor';
 
 interface TrafficVehicle {
   mesh: THREE.Group;
@@ -192,6 +197,9 @@ interface TrafficVehicle {
   overtakeCooldown: number;
   avoidTimer: number;
   swayPhase: number;
+  personality: TrafficPersonality;
+  behaviorTimer: number;
+  signalRunner: boolean;
   hp: number;
   maxHp: number;
   mass: number;
@@ -338,6 +346,13 @@ interface ActiveMob {
   leaveTimer: number;
   leaveDirX: number;
   leaveDirZ: number;
+  isProtester?: boolean;
+  protesterFaction?: 0 | 1;
+  chaseTimeLeft?: number;
+  chaseExpiredLeaving?: boolean;
+  attackCooldown?: number;
+  flankAngle?: number;
+  shoutTimer?: number;
 }
 
 interface ActiveChainSnatchEvent {
@@ -378,6 +393,8 @@ interface ActiveProtestEvent {
   chantTimer: number;
   exciteTimer: number;
   hitCooldown: number;
+  chaseSpawnCooldown: number;
+  wantedEscalated: boolean;
 }
 
 interface DebrisParticle {
@@ -465,6 +482,9 @@ export class DhakaGameEngine {
   private shadowFrameParity = 0;
   private crows: CrowBirdRig[] = [];
   private kites: KiteRig[] = [];
+  private pigeons: PigeonBirdRig[] = [];
+  private skylineRing?: THREE.InstancedMesh;
+  private skylineMat?: THREE.MeshBasicMaterial;
   private metroTrain?: THREE.Group;
   private metroTrainZ = -58;
   private metroTrainB?: THREE.Group;
@@ -865,6 +885,28 @@ export class DhakaGameEngine {
     this.skyDome.frustumCulled = false;
     this.scene.add(this.skyDome);
 
+    // 2c-ii. 1-Draw-Call Panoramic Dhaka Outer Skyline Silhouette Ring (zero glow, fog-blended horizon depth)
+    const towerCount = 36;
+    const towerGeo = new THREE.BoxGeometry(1, 1, 1);
+    this.skylineMat = new THREE.MeshBasicMaterial({ color: 0x7b95b0, fog: true });
+    this.skylineRing = new THREE.InstancedMesh(towerGeo, this.skylineMat, towerCount);
+    this.skylineRing.frustumCulled = false;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < towerCount; i++) {
+      const ang = (i / towerCount) * Math.PI * 2 + ((i % 3) - 1) * 0.03;
+      const radius = 222 + ((i * 17) % 46);
+      const w = 12 + ((i * 5) % 13);
+      const d = 12 + ((i * 7) % 11);
+      const h = 28 + ((i * 19) % 48);
+      dummy.position.set(Math.cos(ang) * radius, h * 0.5 - 0.5, Math.sin(ang) * radius);
+      dummy.rotation.set(0, -ang, 0);
+      dummy.scale.set(w, h, d);
+      dummy.updateMatrix();
+      this.skylineRing.setMatrixAt(i, dummy.matrix);
+    }
+    this.skylineRing.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.skylineRing);
+
     // 2d. Multi-Layered Drifting Sky Clouds (for Sunny & Cloudy Dhaka atmosphere)
     this.cloudGroup = new THREE.Group();
     this.cloudMat = new THREE.MeshBasicMaterial({
@@ -963,10 +1005,12 @@ export class DhakaGameEngine {
         const xCenter = gx * CELL_SIZE;
         const zCenter = gz * CELL_SIZE;
         res.group.position.set(xCenter, 0, zCenter);
+        let firstBldgBanner: THREE.Group | undefined;
         if (gx === 0 && gz === 0) {
-          const firstBldgBanner = createFirstBuildingElectionBannerModel(this.textures);
-          firstBldgBanner.position.set(-18.18, 7.6, -18.18);
+          firstBldgBanner = createFirstBuildingElectionBannerModel(this.textures);
+          firstBldgBanner.position.set(-17.3, 8.4, -17.3);
           firstBldgBanner.rotation.y = Math.PI / 4;
+          firstBldgBanner.scale.setScalar(1.06);
           res.group.add(firstBldgBanner);
         }
         this.scene.add(res.group);
@@ -1003,6 +1047,7 @@ export class DhakaGameEngine {
           crossingNameBn: this.getCrossingName(gx, gz),
           playerViolated: false,
           playerRewarded: false,
+          firstBldgBanner,
         };
         this.syncCellLayout(cell);
         this.cells.push(cell);
@@ -1103,6 +1148,20 @@ export class DhakaGameEngine {
       return batched;
     };
 
+    const assignPersonality = (
+      type: TrafficVehicle['vehicleType'],
+      seed: number
+    ): TrafficPersonality => {
+      if (type === 'bus' || type === 'truck' || type === 'leguna') return 'blocker';
+      if (type === 'motorcycle' || type === 'cng') return 'weaver';
+      if (type === 'car') return seed % 2 === 0 ? 'interceptor' : 'cautious';
+      return 'cautious';
+    };
+    const isSignalRunnerType = (type: TrafficVehicle['vehicleType'], seed: number): boolean =>
+      type === 'leguna' ||
+      type === 'motorcycle' ||
+      ((type === 'bus' || type === 'cng') && seed % 2 === 0);
+
     zConfigs.forEach((cfg, i) => {
       const mesh = buildVehicleMesh(cfg.type, i);
       mesh.position.set(cfg.laneOffset, 0, cfg.posOffset);
@@ -1131,6 +1190,9 @@ export class DhakaGameEngine {
         overtakeCooldown: 2.0 + Math.random() * 5.0,
         avoidTimer: 0,
         swayPhase: Math.random() * Math.PI * 2,
+        personality: assignPersonality(cfg.type, i),
+        behaviorTimer: 1.5 + (i % 5) * 1.1,
+        signalRunner: isSignalRunnerType(cfg.type, i),
         hp: spec.maxHp,
         maxHp: spec.maxHp,
         mass: spec.mass,
@@ -1174,6 +1236,9 @@ export class DhakaGameEngine {
         overtakeCooldown: 2.5 + Math.random() * 5.0,
         avoidTimer: 0,
         swayPhase: Math.random() * Math.PI * 2,
+        personality: assignPersonality(cfg.type, i + 3),
+        behaviorTimer: 1.8 + (i % 5) * 1.0,
+        signalRunner: isSignalRunnerType(cfg.type, i + 3),
         hp: spec.maxHp,
         maxHp: spec.maxHp,
         mass: spec.mass,
@@ -1190,21 +1255,21 @@ export class DhakaGameEngine {
     });
 
     // 5. Animated Diverse Dhaka NPCs (Gramin, Smart, City-Style, Murubbi, Feriwala, Borka) with Multi-State AI & Jaywalking
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 52; i++) {
       const rig = createDiverseDhakaNpcModel(i, this.textures);
-      const isCrosser = i >= 28;
-      const axis: 'Z' | 'X' = isCrosser ? (i % 2 === 0 ? 'X' : 'Z') : i < 14 ? 'Z' : 'X';
+      const isCrosser = i >= 44;
+      const axis: 'Z' | 'X' = isCrosser ? (i % 2 === 0 ? 'X' : 'Z') : i < 22 ? 'Z' : 'X';
       const side: -1 | 1 = i % 2 === 0 ? -1 : 1;
-      const offset = -90 + (i % 14) * 13.5;
+      const offset = -90 + (i % 22) * 8.4;
       // Clear inner footpath lane between guardrails/poles (8.75..9.1m) and stalls (10.45m+)
       const laneLateral = 9.45 + (i % 3) * 0.25;
       const baseY = isCrosser ? 0.02 : 0.26;
-      const initialJaywalk = !isCrosser && (i === 5 || i === 14 || i === 27);
+      const initialJaywalk = !isCrosser && (i === 5 || i === 14 || i === 27 || i === 38);
       const jaywalkLatPos = side * laneLateral;
 
       if (isCrosser) {
         const crossOffset = side * 9.5; // Intersection Zebra Crossings
-        const walkPos = ((i - 40) - 5.5) * 2.2;
+        const walkPos = ((i - 44) - 3.5) * 2.1;
         if (axis === 'X') {
           rig.root.position.set(walkPos, baseY, crossOffset);
           rig.root.rotation.y = rig.direction === 1 ? -Math.PI / 2 : Math.PI / 2;
@@ -1253,11 +1318,13 @@ export class DhakaGameEngine {
       });
     }
 
-    // Animated Circling Dhaka Crows & Colourful Sky Kites ("কাক ও রঙিন ঘুড়ি")
-    this.crows = createDhakaCrowFlock(8);
+    // Animated Circling Dhaka Crows, Colourful Sky Kites & Curbside Street Pigeons ("কাক, ঘুড়ি ও কবুতর")
+    this.crows = createDhakaCrowFlock(14);
     this.crows.forEach((c) => this.scene.add(c.root));
-    this.kites = createDhakaKiteFlock(4);
+    this.kites = createDhakaKiteFlock(7);
     this.kites.forEach((k) => this.scene.add(k.root));
+    this.pigeons = createDhakaPigeonFlock(14);
+    this.pigeons.forEach((p) => this.scene.add(p.root));
 
     // 6. Street Pickups (Biryani & Chai across N-S and E-W avenues)
     const pickupStarts: Array<[number, number]> = [
@@ -1760,6 +1827,20 @@ export class DhakaGameEngine {
 
     this.rickshaw.headlightSpot.visible = this.rickshaw.headlightSpot.intensity > 0;
 
+    if (this.skylineMat) {
+      const skylineHex =
+        weather === 'NIGHT'
+          ? 0x0e172a
+          : weather === 'RAINY'
+            ? 0x3b4858
+            : weather === 'GOLDEN'
+              ? 0x9c6e63
+              : weather === 'CLOUDY'
+                ? 0x627386
+                : 0x7b95b0;
+      this.skylineMat.color.setHex(skylineHex);
+    }
+
     const bulbHex =
       weather === 'NIGHT'
         ? 0xe8d084
@@ -2080,7 +2161,7 @@ export class DhakaGameEngine {
     const rz = this.rickshaw.root.position.z;
 
     for (const mob of this.mobs) {
-      if (mob.injuredLeaving) continue;
+      if (mob.injuredLeaving || mob.chaseExpiredLeaving) continue;
       const dx = mob.rig.root.position.x - rx;
       const dz = mob.rig.root.position.z - rz;
       const dist = Math.hypot(dx, dz);
@@ -2114,6 +2195,20 @@ export class DhakaGameEngine {
           this.spawnScoldBubble(ped.rig.root, false, 2.05);
           pedScoldCount++;
         }
+      }
+    }
+
+    // Startle nearby footpath pigeons into fluttering flight on bell ring!
+    for (const p of this.pigeons) {
+      const dx = p.x - rx;
+      const dz = p.z - rz;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 14.0 && p.flightTimer <= 0.25) {
+        const inv = 1 / Math.max(dist, 0.25);
+        p.flightTimer = 2.6 + (p.phase % 1.2);
+        p.velX = dx * inv * 6.5 + Math.cos(p.phase) * 2.2;
+        p.velZ = dz * inv * 6.5 + Math.sin(p.phase) * 2.2;
+        p.velY = 4.6 + (p.phase % 1.5);
       }
     }
 
@@ -2230,6 +2325,23 @@ export class DhakaGameEngine {
     this.checkWantedProgression();
   }
 
+  private escalateWantedLevel(targetLevel: number, showPopup = true): void {
+    const clamped = Math.min(5, Math.max(0, targetLevel));
+    if (clamped <= this.wantedLevel) return;
+    this.wantedLevel = clamped;
+    soundEngine.playWantedUp(this.wantedLevel);
+    if (!showPopup) return;
+
+    const behaviorHintBn =
+      clamped >= 5
+        ? 'সর্বোচ্চ সতর্কতা! ট্রাক-বাস ঘেরাও করছে ও গাড়িগুলো ব্রেক ধরছে না!'
+        : clamped >= 3
+          ? 'বাস-লেগুনা সিগন্যাল ভেঙে রাস্তা চেপে ধরছে ও লেন কাটছে!'
+          : 'মোটরসাইকেল ও সিএনজি এলোমেলো ওভারটেক করে গতি বাড়িয়েছে!';
+
+    this.emitPopup(`ওয়ান্টেড লেভেল ${this.wantedLevel} ★`, behaviorHintBn, 'warning');
+  }
+
   private checkWantedProgression(): void {
     const thresholds = [10000, 35000, 75000, 130000, 200000];
     let targetLevel = 0;
@@ -2238,13 +2350,7 @@ export class DhakaGameEngine {
     }
 
     if (targetLevel > this.wantedLevel) {
-      this.wantedLevel = targetLevel;
-      soundEngine.playWantedUp(this.wantedLevel);
-      this.emitPopup(
-        `ওয়ান্টেড লেভেল ${this.wantedLevel} ★`,
-        'ট্রাফিক ও দোকানদাররা সতর্ক হয়ে উঠেছে!',
-        'warning'
-      );
+      this.escalateWantedLevel(targetLevel, true);
     }
   }
 
@@ -2288,8 +2394,8 @@ export class DhakaGameEngine {
     const spawnX = sx + roadNudgeX;
     const spawnZ = sz + roadNudgeZ;
 
-    // Keep active stall-owner list tidy by removing the farthest one if > 6 accumulate
-    if (this.mobs.length >= 6) {
+    // Keep active mob list tidy by removing the farthest one if > 10 accumulate
+    if (this.mobs.length >= 10) {
       let farthestIdx = 0;
       let maxDist = -1;
       for (let i = 0; i < this.mobs.length; i++) {
@@ -2332,6 +2438,143 @@ export class DhakaGameEngine {
       `দোকানের মালিক লাঠি হাতে ${driverName}-কে তাড়া করেছেন · ধাক্কা দিয়ে বা স্পিড বাড়িয়ে পালান!`,
       false
     );
+  }
+
+  /**
+   * Spawns furious armed protesters from the attacked rally who sprint after the player
+   * to beat them with bamboo sticks for a strict maximum of 10 seconds.
+   */
+  private spawnProtestChasers(ev: ActiveProtestEvent, impactSpeed: number): void {
+    const rx = this.rickshaw.root.position.x;
+    const rz = this.rickshaw.root.position.z;
+
+    let activeProtesterCount = 0;
+    for (let i = 0; i < this.mobs.length; i++) {
+      const m = this.mobs[i];
+      if (m.isProtester && !m.injuredLeaving && !m.chaseExpiredLeaving) {
+        activeProtesterCount++;
+      }
+    }
+
+    const desiredTotal = 5;
+    const toSpawn = Math.max(0, desiredTotal - activeProtesterCount);
+    if (toSpawn === 0 && impactSpeed <= 4.5) return;
+
+    // Make room in mob array if needed
+    while (this.mobs.length + toSpawn + (impactSpeed > 4.5 ? 1 : 0) > 10 && this.mobs.length > 0) {
+      let removeIdx = 0;
+      let maxDist = -1;
+      for (let i = 0; i < this.mobs.length; i++) {
+        const p = this.mobs[i].rig.root.position;
+        const d = (p.x - rx) * (p.x - rx) + (p.z - rz) * (p.z - rz);
+        if (d > maxDist) {
+          maxDist = d;
+          removeIdx = i;
+        }
+      }
+      this.scene.remove(this.mobs[removeIdx].rig.root);
+      this.mobs.splice(removeIdx, 1);
+    }
+
+    const fwdDir = ev.axis === 'Z' ? (rz - ev.centerZ >= 0 ? 1 : -1) : (rx - ev.centerX >= 0 ? 1 : -1);
+    const hitFaction: 0 | 1 = fwdDir < 0 ? 0 : 1;
+
+    // If the player rammed at decent speed, visibly send 1 struck protester flying onto the asphalt!
+    if (impactSpeed > 4.2) {
+      const hitSeed = Math.floor(Math.random() * 90000) + 77;
+      const hitRig = createMobModel(hitSeed, this.textures, hitFaction);
+      const sx = ev.centerX + (Math.random() - 0.5) * 1.6;
+      const sz = ev.centerZ + (Math.random() - 0.5) * 1.6;
+      hitRig.root.position.set(sx, 0, sz);
+      this.scene.add(hitRig.root);
+
+      const awayX = sx - rx;
+      const awayZ = sz - rz;
+      const aLen = Math.hypot(awayX, awayZ) || 1;
+      const nx = awayX / aLen;
+      const nz = awayZ / aLen;
+      const launch = Math.max(8.5, Math.min(16, impactSpeed * 0.72));
+      this.mobs.push({
+        rig: hitRig,
+        stunTimer: 0,
+        fallenTimer: 1.45,
+        posY: 0,
+        velY: 3.9,
+        fallTiltX: 0,
+        knockVelX: nx * launch,
+        knockVelZ: nz * launch,
+        injuredLeaving: true,
+        leaveTimer: 4.5,
+        leaveDirX: nx,
+        leaveDirZ: nz,
+        isProtester: true,
+        protesterFaction: hitFaction,
+      });
+    }
+
+    const chaseBubbles = this.textures.protestChaseBubbles;
+    for (let k = 0; k < toSpawn; k++) {
+      const faction: 0 | 1 = k < 3 ? hitFaction : hitFaction === 0 ? 1 : 0;
+      const seed = Math.floor(Math.random() * 90000) + k * 131 + Math.floor(this.clock.elapsedTime * 10);
+      const rig = createMobModel(seed, this.textures, faction);
+
+      const spreadAlong = (k - (toSpawn - 1) * 0.5) * 1.55 + (Math.random() - 0.5) * 0.8;
+      const spreadLat = (Math.random() - 0.5) * 2.4;
+      const spawnX = ev.axis === 'Z' ? ev.centerX + spreadLat : ev.centerX + spreadAlong;
+      const spawnZ = ev.axis === 'Z' ? ev.centerZ + spreadAlong : ev.centerZ + spreadLat;
+      rig.root.position.set(spawnX, 0, spawnZ);
+      rig.root.lookAt(rx, 0, rz);
+      this.scene.add(rig.root);
+
+      const flankAngle = ((k % 5) - 2) * 0.36; // Organic pack spread behind rickshaw
+      this.mobs.push({
+        rig,
+        stunTimer: 0,
+        fallenTimer: 0,
+        posY: 0,
+        velY: 0,
+        fallTiltX: 0,
+        knockVelX: 0,
+        knockVelZ: 0,
+        injuredLeaving: false,
+        leaveTimer: 0,
+        leaveDirX: 0,
+        leaveDirZ: 0,
+        isProtester: true,
+        protesterFaction: faction,
+        chaseTimeLeft: 10.0, // Strictly 10 seconds maximum pursuit
+        chaseExpiredLeaving: false,
+        attackCooldown: 0.2 + k * 0.08,
+        flankAngle,
+        shoutTimer: 0.4 + k * 0.65,
+      });
+
+      if (k < 3 && chaseBubbles.length > 0) {
+        this.spawnScoldBubble(
+          rig.root,
+          false,
+          1.75,
+          k,
+          chaseBubbles[(k + Math.floor(Math.random() * chaseBubbles.length)) % chaseBubbles.length]
+        );
+      }
+    }
+
+    if (toSpawn > 0) {
+      soundEngine.playProtestClashSound(1.0);
+      soundEngine.playDangerDewVoice();
+      this.emitPopup(
+        '🚨 আন্দোলনকারীদের ওপর হামলা!',
+        'ক্ষিপ্ত কর্মীরা লাঠি হাতে পিছু ছুটেছে (সর্বোচ্চ ১০ সেকেন্ড) — দ্রুত পালান!',
+        'warning'
+      );
+      this.triggerBreakingNews(
+        'CHAOS',
+        'ব্রেকিং: মিছিলে রিকশার হামলা — লাঠি হাতে ক্ষিপ্ত কর্মীদের পাল্টা ধাওয়া!',
+        'আন্দোলনকারীরা রিকশাচালককে ধরতে ১০ সেকেন্ড ধরে সড়কে ধাওয়া করছে!',
+        true
+      );
+    }
   }
 
   private spawnDebrisBurst(worldX: number, worldY: number, worldZ: number, count: number): void {
@@ -2542,6 +2785,9 @@ export class DhakaGameEngine {
     if (this.skyDome) {
       this.skyDome.position.set(px, 0, pz);
     }
+    if (this.skylineRing) {
+      this.skylineRing.position.set(px, 0, pz);
+    }
 
     if ((this.shadowFrameParity++ & 1) === 0) {
       const snapX = Math.round(px * 2) * 0.5;
@@ -2715,6 +2961,7 @@ export class DhakaGameEngine {
     this.updatePedestrians(dt, elapsed, false);
     this.updateAnimatedVendors(dt, elapsed, false);
     this.updateCrows(elapsed);
+    this.updatePigeons(dt, elapsed, false);
   }
 
   private updateMetroTrain(dt: number): void {
@@ -3035,6 +3282,7 @@ export class DhakaGameEngine {
     this.updateChainSnatchEvent(dt, elapsed);
     this.updateProtestRallyEvent(dt, elapsed);
     this.updateCrows(elapsed);
+    this.updatePigeons(dt, elapsed, true);
     this.updateCrowdMobs(dt, elapsed);
     this.updateSpeechBubbles(dt);
     this.updateShockwave(dt);
@@ -3061,6 +3309,9 @@ export class DhakaGameEngine {
     cell.nsMedianUTurn.visible = hasNsUTurn;
     cell.ewMedianSolid.visible = !hasEwUTurn;
     cell.ewMedianUTurn.visible = hasEwUTurn;
+    if (cell.firstBldgBanner) {
+      cell.firstBldgBanner.visible = cell.gridX === 0 && cell.gridZ === 0;
+    }
   }
 
   private recycleWorldCells(): void {
@@ -3187,12 +3438,12 @@ export class DhakaGameEngine {
         if (this.speed > 4.2 && !cell.playerViolated) {
           cell.playerViolated = true;
           soundEngine.playTrafficWhistle();
-          this.wantedLevel = Math.min(5, this.wantedLevel + 1);
+          this.escalateWantedLevel(this.wantedLevel + 1, false);
           const fine = Math.min(this.money, 1000);
           this.money -= fine;
           this.emitPopup(
             '🚨 সিগন্যাল অমান্য! ট্রাফিক পুলিশের মামলা!',
-            '-৳১,০০০ জরিমানা | ওয়ান্টেড লেভেল +১!',
+            `-৳১,০০০ জরিমানা | ওয়ান্টেড ${this.wantedLevel}★ (ট্রাফিক ক্ষিপ্ত!)`,
             'warning'
           );
           soundEngine.playCrashVoice();
@@ -3290,8 +3541,7 @@ export class DhakaGameEngine {
           this.spawnStallAngryMobs(sx, sz, st.isVeggie);
           const stallWanted = Math.min(5, Math.ceil(this.stallsSmashed / 3));
           if (stallWanted > this.wantedLevel) {
-            this.wantedLevel = stallWanted;
-            soundEngine.playWantedUp(this.wantedLevel);
+            this.escalateWantedLevel(stallWanted, true);
           }
           soundEngine.playCrashVoice();
           this.emitHudSnapshot();
@@ -3928,6 +4178,7 @@ export class DhakaGameEngine {
     tr.avoidTimer = 0;
     tr.laneOffset = tr.baseLaneOffset;
     tr.targetLaneOffset = tr.baseLaneOffset;
+    tr.behaviorTimer = 1.2 + Math.random() * 2.5;
     tr.currentSpeed = tr.baseSpeed;
     tr.mesh.visible = true;
     tr.mesh.scale.setScalar(1);
@@ -4200,6 +4451,8 @@ export class DhakaGameEngine {
     const playerVx = -Math.sin(this.yaw) * this.speed;
     const playerVz = -Math.cos(this.yaw) * this.speed;
     const playerSpeedAbs = Math.abs(this.speed);
+    const wl = checkCollision ? this.wantedLevel : 0;
+    const wantedSpeedMult = 1 + wl * 0.08;
 
     for (const tr of this.traffic) {
       // Handle actively wrecked / broken vehicles tumbling & smoking before fresh respawn
@@ -4243,7 +4496,11 @@ export class DhakaGameEngine {
         }
       }
 
-      let targetSpeed = tr.baseSpeed * (damageRatio > 0.5 ? 0.68 : 1.0);
+      const personalSpeedMult =
+        wantedSpeedMult +
+        (wl > 0 && tr.personality === 'weaver' ? wl * 0.025 : 0) +
+        (wl >= 4 && tr.personality === 'interceptor' ? 0.1 : 0);
+      let targetSpeed = tr.baseSpeed * personalSpeedMult * (damageRatio > 0.5 ? 0.68 : 1.0);
       let shouldStop = false;
 
       if (tr.axis === 'Z') {
@@ -4252,10 +4509,14 @@ export class DhakaGameEngine {
         const distPlayerSq = relX * relX + relZ * relZ;
         const isNearTraffic = distPlayerSq < 8100;
 
-        // Check active signalized intersection cells on this N-S avenue using vehicle front bumper to stop line (±11.8m)
+        // Check active signalized intersection cells (at high wantedLevel, impatient drivers run YELLOW & late RED!)
         for (const cell of this.cells) {
           if (!cell.hasSignal || Math.abs(cell.xCenter - tr.aveBase) > 10) continue;
-          if (cell.state === 'RED' || cell.state === 'YELLOW') {
+          const jumpLight =
+            tr.signalRunner &&
+            ((wl >= 2 && cell.state === 'YELLOW') ||
+              (wl >= 3 && cell.state === 'RED' && cell.timer < (wl - 1.5) * 0.9));
+          if (!jumpLight && (cell.state === 'RED' || cell.state === 'YELLOW')) {
             if (tr.direction === -1) {
               const distToStop = tr.mesh.position.z - tr.halfLen - (cell.zCenter + 11.8);
               if (distToStop > 0.3 && distToStop < 14.0) {
@@ -4272,8 +4533,9 @@ export class DhakaGameEngine {
           }
         }
 
-        // Bumper-to-bumper Queueing & Overtaking along Z (skip O(N^2) scans for far vehicles > 90m)
+        // Bumper-to-bumper Queueing & Overtaking along Z (wantedLevel makes overtaking & weaving more aggressive)
         if (tr.overtakeCooldown > 0) tr.overtakeCooldown -= dt;
+        if (tr.behaviorTimer > 0) tr.behaviorTimer -= dt;
         let blockedAhead = false;
         let leadingGap = Infinity;
 
@@ -4296,9 +4558,18 @@ export class DhakaGameEngine {
             }
           }
 
-          if (blockedAhead && tr.overtakeCooldown <= 0 && tr.vehicleType !== 'rickshaw') {
+          // At wantedLevel >= 1, motorcycles/CNGs/weavers proactively cut across lanes!
+          const proactiveWeave =
+            wl >= 1 &&
+            !shouldStop &&
+            tr.behaviorTimer <= 0 &&
+            (tr.personality === 'weaver' || (wl >= 3 && tr.personality === 'interceptor'));
+
+          if ((blockedAhead || proactiveWeave) && tr.overtakeCooldown <= 0 && tr.vehicleType !== 'rickshaw') {
             const lanes = tr.direction === -1 ? [-2.1, -3.9, -5.7] : [2.1, 3.9, 5.7];
-            for (const cand of lanes) {
+            const startIdx = proactiveWeave ? Math.floor(Math.random() * lanes.length) : 0;
+            for (let li = 0; li < lanes.length; li++) {
+              const cand = lanes[(startIdx + li) % lanes.length];
               if (Math.abs(cand - tr.targetLaneOffset) > 0.5) {
                 let occupied = false;
                 for (const other of this.traffic) {
@@ -4315,7 +4586,8 @@ export class DhakaGameEngine {
                 }
                 if (!occupied) {
                   tr.targetLaneOffset = cand;
-                  tr.overtakeCooldown = 4.5 + Math.random() * 5.0;
+                  tr.overtakeCooldown = Math.max(1.4, 4.5 - wl * 0.55) + Math.random() * 2.5;
+                  tr.behaviorTimer = Math.max(2.0, 5.6 - wl * 0.7);
                   break;
                 }
               }
@@ -4323,12 +4595,12 @@ export class DhakaGameEngine {
           }
         }
 
-        // Natural, Gentle Evasive Vehicle AI ("আস্তে করে এড়িয়ে যাওয়ার চেষ্টা করবে") along Z
+        // Wanted-Scaled Player Traffic AI:
+        // Level 0-1: Courteous evasive yielding | Level 2: Impatient/tight | Level 3-5: Aggressive cut-offs & zero-brake interceptors!
         if (tr.avoidTimer > 0) tr.avoidTimer = Math.max(0, tr.avoidTimer - dt);
         let yieldFactor = 1.0;
         let emergencyYieldStop = false;
 
-        // Only evaluate steering/yielding when moving & player is ahead within ~25m
         if (checkCollision && !shouldStop && tr.currentSpeed > 1.2 && distPlayerSq < 676) {
           const alongZ = relZ * tr.direction;
           const trVz = tr.direction * tr.currentSpeed;
@@ -4343,6 +4615,11 @@ export class DhakaGameEngine {
           const projZ = relZ + relVz * tca;
           const closestSq = projX * projX + projZ * projZ;
 
+          const isAggressiveBlocker = wl >= 3 && tr.personality === 'blocker' && !tr.isGridlocked;
+          const isAggressiveInterceptor =
+            (wl >= 4 && tr.personality === 'interceptor') ||
+            (wl === 5 && tr.personality === 'weaver');
+
           const directAhead = alongZ > 1.5 && alongZ < 24.0 && Math.abs(relX) < 2.85;
           const closingTrajectory =
             alongZ > 0.5 && tca > 0.08 && closestSq < 7.8 && relSpeedSq > 4.5 && playerSpeedAbs > 1.5;
@@ -4351,57 +4628,90 @@ export class DhakaGameEngine {
             if (tr.avoidTimer <= 0) {
               const halfMin = tr.direction === -1 ? -6.35 : 1.55;
               const halfMax = tr.direction === -1 ? -1.55 : 6.35;
-              const awayDir = projX >= 0 ? -1 : 1;
-              const candA = THREE.MathUtils.clamp(tr.baseLaneOffset + awayDir * 1.65, halfMin, halfMax);
-              const candB = THREE.MathUtils.clamp(tr.baseLaneOffset + awayDir * 0.95, halfMin, halfMax);
-              const candC = THREE.MathUtils.clamp(tr.baseLaneOffset - awayDir * 1.15, halfMin, halfMax);
-              const nudgeCandidates = [candA, candB, candC];
 
-              let chosenLane = tr.targetLaneOffset;
-              let bestScore = -Infinity;
-              for (const cand of nudgeCandidates) {
-                if (Math.abs(cand - tr.baseLaneOffset) < 0.35) continue;
-                let occupied = false;
+              if (isAggressiveInterceptor || isAggressiveBlocker) {
+                // Deliberately squeeze/block into the player's projected carriageway lane!
+                const playerLocalX = THREE.MathUtils.clamp(rx + playerVx * tca * 0.45 - tr.aveBase, halfMin, halfMax);
+                let laneFree = true;
                 for (const other of this.traffic) {
                   if (other === tr || other.wrecked || other.axis !== 'Z') continue;
                   if (
                     Math.abs(other.aveBase - tr.aveBase) < 10 &&
                     other.direction === tr.direction &&
-                    Math.abs(other.laneOffset - cand) < 1.35 &&
-                    Math.abs(other.mesh.position.z - tr.mesh.position.z) < tr.halfLen + other.halfLen + 3.2
+                    Math.abs(other.laneOffset - playerLocalX) < 1.35 &&
+                    Math.abs(other.mesh.position.z - tr.mesh.position.z) < tr.halfLen + other.halfLen + 2.8
                   ) {
-                    occupied = true;
+                    laneFree = false;
                     break;
                   }
                 }
-                if (!occupied) {
-                  const clearance = Math.abs(tr.aveBase + cand - (rx + playerVx * tca * 0.5));
-                  if (clearance > bestScore) {
-                    bestScore = clearance;
-                    chosenLane = cand;
+                if (laneFree) {
+                  tr.targetLaneOffset = playerLocalX;
+                  tr.avoidTimer = isAggressiveInterceptor ? 1.15 : 1.55;
+                }
+              } else {
+                const awayDir = projX >= 0 ? -1 : 1;
+                const candA = THREE.MathUtils.clamp(tr.baseLaneOffset + awayDir * 1.65, halfMin, halfMax);
+                const candB = THREE.MathUtils.clamp(tr.baseLaneOffset + awayDir * 0.95, halfMin, halfMax);
+                const candC = THREE.MathUtils.clamp(tr.baseLaneOffset - awayDir * 1.15, halfMin, halfMax);
+                const nudgeCandidates = [candA, candB, candC];
+
+                let chosenLane = tr.targetLaneOffset;
+                let bestScore = -Infinity;
+                for (const cand of nudgeCandidates) {
+                  if (Math.abs(cand - tr.baseLaneOffset) < 0.35) continue;
+                  let occupied = false;
+                  for (const other of this.traffic) {
+                    if (other === tr || other.wrecked || other.axis !== 'Z') continue;
+                    if (
+                      Math.abs(other.aveBase - tr.aveBase) < 10 &&
+                      other.direction === tr.direction &&
+                      Math.abs(other.laneOffset - cand) < 1.35 &&
+                      Math.abs(other.mesh.position.z - tr.mesh.position.z) < tr.halfLen + other.halfLen + 3.2
+                    ) {
+                      occupied = true;
+                      break;
+                    }
+                  }
+                  if (!occupied) {
+                    const clearance = Math.abs(tr.aveBase + cand - (rx + playerVx * tca * 0.5));
+                    if (clearance > bestScore) {
+                      bestScore = clearance;
+                      chosenLane = cand;
+                    }
                   }
                 }
-              }
 
-              if (bestScore > 0.9) {
-                tr.targetLaneOffset = chosenLane;
-                tr.avoidTimer = 1.6;
+                if (bestScore > 0.9) {
+                  tr.targetLaneOffset = chosenLane;
+                  tr.avoidTimer = 1.6;
+                }
               }
             }
 
-            if (alongZ > 0 && alongZ < 5.5 && Math.abs(relX) < 1.85) {
-              emergencyYieldStop = true;
+            if (isAggressiveInterceptor) {
+              // Refuses to brake — charges through!
+              yieldFactor = 1.05;
+            } else if (isAggressiveBlocker) {
+              // Stubborn heavy bus/truck only slightly slows, zero emergency stop
+              yieldFactor = 0.85;
+            } else if (alongZ > 0 && alongZ < 5.5 && Math.abs(relX) < 1.85) {
+              if (wl <= 2) emergencyYieldStop = true;
+              else yieldFactor = 0.72;
             } else if (alongZ > 0 && alongZ < 10.5 && Math.abs(relX) < 2.15) {
-              yieldFactor = 0.45;
+              yieldFactor = wl >= 2 ? 0.72 : 0.45;
             } else if (alongZ > 0 && alongZ < 22.0 && Math.abs(relX) < 2.65) {
-              yieldFactor = 0.76;
+              yieldFactor = wl >= 2 ? 0.88 : 0.76;
             }
 
             if (distPlayerSq < 400 && distPlayerSq > 20 && tr.hornCooldown <= 0) {
               if (tr.isTruck) soundEngine.playTruckAirHorn();
               else if (tr.vehicleType === 'rickshaw') soundEngine.playBell();
               else soundEngine.playTrafficHorn(tr.isBus);
-              tr.hornCooldown = 3.2 + Math.random() * 2.5;
+              tr.hornCooldown = Math.max(1.4, 3.2 - wl * 0.35) + Math.random() * 2.0;
+              if (wl >= 3 && tr.vehicleType !== 'rickshaw' && Math.random() < 0.35) {
+                this.spawnScoldBubble(tr.mesh, true, tr.isBus || tr.isTruck ? 3.1 : 2.0);
+              }
             }
           }
         }
@@ -4556,10 +4866,14 @@ export class DhakaGameEngine {
         const distPlayerSq = relX * relX + relZ * relZ;
         const isNearTraffic = distPlayerSq < 8100;
 
-        // East-West Avenue Traffic (axis === 'X') using vehicle front bumper to stop line (±11.8m)
+        // East-West Avenue Traffic (axis === 'X') with wantedLevel-reactive signals, weaving & blocking
         for (const cell of this.cells) {
           if (!cell.hasSignal || Math.abs(cell.zCenter - tr.aveBase) > 10) continue;
-          if (cell.state === 'GREEN' || cell.state === 'YELLOW') {
+          const jumpLight =
+            tr.signalRunner &&
+            ((wl >= 2 && cell.state === 'RED') ||
+              (wl >= 3 && cell.state === 'GREEN' && cell.timer < (wl - 1.5) * 0.9));
+          if (!jumpLight && (cell.state === 'GREEN' || cell.state === 'YELLOW')) {
             if (tr.direction === 1) {
               const distToStop = cell.xCenter - 11.8 - (tr.mesh.position.x + tr.halfLen);
               if (distToStop > 0.3 && distToStop < 14.0) {
@@ -4577,6 +4891,7 @@ export class DhakaGameEngine {
         }
 
         if (tr.overtakeCooldown > 0) tr.overtakeCooldown -= dt;
+        if (tr.behaviorTimer > 0) tr.behaviorTimer -= dt;
         let blockedAhead = false;
         let leadingGap = Infinity;
 
@@ -4599,9 +4914,17 @@ export class DhakaGameEngine {
             }
           }
 
-          if (blockedAhead && tr.overtakeCooldown <= 0 && tr.vehicleType !== 'rickshaw') {
+          const proactiveWeave =
+            wl >= 1 &&
+            !shouldStop &&
+            tr.behaviorTimer <= 0 &&
+            (tr.personality === 'weaver' || (wl >= 3 && tr.personality === 'interceptor'));
+
+          if ((blockedAhead || proactiveWeave) && tr.overtakeCooldown <= 0 && tr.vehicleType !== 'rickshaw') {
             const lanes = tr.direction === 1 ? [-2.1, -3.9, -5.7] : [2.1, 3.9, 5.7];
-            for (const cand of lanes) {
+            const startIdx = proactiveWeave ? Math.floor(Math.random() * lanes.length) : 0;
+            for (let li = 0; li < lanes.length; li++) {
+              const cand = lanes[(startIdx + li) % lanes.length];
               if (Math.abs(cand - tr.targetLaneOffset) > 0.5) {
                 let occupied = false;
                 for (const other of this.traffic) {
@@ -4618,7 +4941,8 @@ export class DhakaGameEngine {
                 }
                 if (!occupied) {
                   tr.targetLaneOffset = cand;
-                  tr.overtakeCooldown = 4.5 + Math.random() * 5.0;
+                  tr.overtakeCooldown = Math.max(1.4, 4.5 - wl * 0.55) + Math.random() * 2.5;
+                  tr.behaviorTimer = Math.max(2.0, 5.6 - wl * 0.7);
                   break;
                 }
               }
@@ -4626,7 +4950,7 @@ export class DhakaGameEngine {
           }
         }
 
-        // Natural, Gentle Evasive Vehicle AI ("আস্তে করে এড়িয়ে যাওয়ার চেষ্টা করবে") along X
+        // Wanted-Scaled Evasive / Blocking / Intercepting Vehicle AI along X
         if (tr.avoidTimer > 0) tr.avoidTimer = Math.max(0, tr.avoidTimer - dt);
         let yieldFactor = 1.0;
         let emergencyYieldStop = false;
@@ -4645,6 +4969,11 @@ export class DhakaGameEngine {
           const projZ = relZ + relVz * tca;
           const closestSq = projX * projX + projZ * projZ;
 
+          const isAggressiveBlocker = wl >= 3 && tr.personality === 'blocker' && !tr.isGridlocked;
+          const isAggressiveInterceptor =
+            (wl >= 4 && tr.personality === 'interceptor') ||
+            (wl === 5 && tr.personality === 'weaver');
+
           const directAhead = alongX > 1.5 && alongX < 24.0 && Math.abs(relZ) < 2.85;
           const closingTrajectory =
             alongX > 0.5 && tca > 0.08 && closestSq < 7.8 && relSpeedSq > 4.5 && playerSpeedAbs > 1.5;
@@ -4653,57 +4982,87 @@ export class DhakaGameEngine {
             if (tr.avoidTimer <= 0) {
               const halfMin = tr.direction === 1 ? -6.35 : 1.55;
               const halfMax = tr.direction === 1 ? -1.55 : 6.35;
-              const awayDir = projZ >= 0 ? -1 : 1;
-              const candA = THREE.MathUtils.clamp(tr.baseLaneOffset + awayDir * 1.65, halfMin, halfMax);
-              const candB = THREE.MathUtils.clamp(tr.baseLaneOffset + awayDir * 0.95, halfMin, halfMax);
-              const candC = THREE.MathUtils.clamp(tr.baseLaneOffset - awayDir * 1.15, halfMin, halfMax);
-              const nudgeCandidates = [candA, candB, candC];
 
-              let chosenLane = tr.targetLaneOffset;
-              let bestScore = -Infinity;
-              for (const cand of nudgeCandidates) {
-                if (Math.abs(cand - tr.baseLaneOffset) < 0.35) continue;
-                let occupied = false;
+              if (isAggressiveInterceptor || isAggressiveBlocker) {
+                const playerLocalZ = THREE.MathUtils.clamp(rz + playerVz * tca * 0.45 - tr.aveBase, halfMin, halfMax);
+                let laneFree = true;
                 for (const other of this.traffic) {
                   if (other === tr || other.wrecked || other.axis !== 'X') continue;
                   if (
                     Math.abs(other.aveBase - tr.aveBase) < 10 &&
                     other.direction === tr.direction &&
-                    Math.abs(other.laneOffset - cand) < 1.35 &&
-                    Math.abs(other.mesh.position.x - tr.mesh.position.x) < tr.halfLen + other.halfLen + 3.2
+                    Math.abs(other.laneOffset - playerLocalZ) < 1.35 &&
+                    Math.abs(other.mesh.position.x - tr.mesh.position.x) < tr.halfLen + other.halfLen + 2.8
                   ) {
-                    occupied = true;
+                    laneFree = false;
                     break;
                   }
                 }
-                if (!occupied) {
-                  const clearance = Math.abs(tr.aveBase + cand - (rz + playerVz * tca * 0.5));
-                  if (clearance > bestScore) {
-                    bestScore = clearance;
-                    chosenLane = cand;
+                if (laneFree) {
+                  tr.targetLaneOffset = playerLocalZ;
+                  tr.avoidTimer = isAggressiveInterceptor ? 1.15 : 1.55;
+                }
+              } else {
+                const awayDir = projZ >= 0 ? -1 : 1;
+                const candA = THREE.MathUtils.clamp(tr.baseLaneOffset + awayDir * 1.65, halfMin, halfMax);
+                const candB = THREE.MathUtils.clamp(tr.baseLaneOffset + awayDir * 0.95, halfMin, halfMax);
+                const candC = THREE.MathUtils.clamp(tr.baseLaneOffset - awayDir * 1.15, halfMin, halfMax);
+                const nudgeCandidates = [candA, candB, candC];
+
+                let chosenLane = tr.targetLaneOffset;
+                let bestScore = -Infinity;
+                for (const cand of nudgeCandidates) {
+                  if (Math.abs(cand - tr.baseLaneOffset) < 0.35) continue;
+                  let occupied = false;
+                  for (const other of this.traffic) {
+                    if (other === tr || other.wrecked || other.axis !== 'X') continue;
+                    if (
+                      Math.abs(other.aveBase - tr.aveBase) < 10 &&
+                      other.direction === tr.direction &&
+                      Math.abs(other.laneOffset - cand) < 1.35 &&
+                      Math.abs(other.mesh.position.x - tr.mesh.position.x) < tr.halfLen + other.halfLen + 3.2
+                    ) {
+                      occupied = true;
+                      break;
+                    }
+                  }
+                  if (!occupied) {
+                    const clearance = Math.abs(tr.aveBase + cand - (rz + playerVz * tca * 0.5));
+                    if (clearance > bestScore) {
+                      bestScore = clearance;
+                      chosenLane = cand;
+                    }
                   }
                 }
-              }
 
-              if (bestScore > 0.9) {
-                tr.targetLaneOffset = chosenLane;
-                tr.avoidTimer = 1.6;
+                if (bestScore > 0.9) {
+                  tr.targetLaneOffset = chosenLane;
+                  tr.avoidTimer = 1.6;
+                }
               }
             }
 
-            if (alongX > 0 && alongX < 5.5 && Math.abs(relZ) < 1.85) {
-              emergencyYieldStop = true;
+            if (isAggressiveInterceptor) {
+              yieldFactor = 1.05;
+            } else if (isAggressiveBlocker) {
+              yieldFactor = 0.85;
+            } else if (alongX > 0 && alongX < 5.5 && Math.abs(relZ) < 1.85) {
+              if (wl <= 2) emergencyYieldStop = true;
+              else yieldFactor = 0.72;
             } else if (alongX > 0 && alongX < 10.5 && Math.abs(relZ) < 2.15) {
-              yieldFactor = 0.45;
+              yieldFactor = wl >= 2 ? 0.72 : 0.45;
             } else if (alongX > 0 && alongX < 22.0 && Math.abs(relZ) < 2.65) {
-              yieldFactor = 0.76;
+              yieldFactor = wl >= 2 ? 0.88 : 0.76;
             }
 
             if (distPlayerSq < 400 && distPlayerSq > 20 && tr.hornCooldown <= 0) {
               if (tr.isTruck) soundEngine.playTruckAirHorn();
               else if (tr.vehicleType === 'rickshaw') soundEngine.playBell();
               else soundEngine.playTrafficHorn(tr.isBus);
-              tr.hornCooldown = 3.2 + Math.random() * 2.5;
+              tr.hornCooldown = Math.max(1.4, 3.2 - wl * 0.35) + Math.random() * 2.0;
+              if (wl >= 3 && tr.vehicleType !== 'rickshaw' && Math.random() < 0.35) {
+                this.spawnScoldBubble(tr.mesh, true, tr.isBus || tr.isTruck ? 3.1 : 2.0);
+              }
             }
           }
         }
@@ -5518,8 +5877,7 @@ export class DhakaGameEngine {
         );
 
         if (this.pedHits % 2 === 1 && this.wantedLevel < 5) {
-          this.wantedLevel = Math.min(5, this.wantedLevel + 1);
-          soundEngine.playWantedUp(this.wantedLevel);
+          this.escalateWantedLevel(this.wantedLevel + 1, true);
         }
 
         const driverName = DRIVER_PROFILES[this.selectedDriverId].nameBn;
@@ -5644,22 +6002,145 @@ export class DhakaGameEngine {
     }
   }
 
+  private updatePigeons(dt: number, elapsed: number, startleNear: boolean): void {
+    const rx = this.rickshaw.root.position.x;
+    const rz = this.rickshaw.root.position.z;
+    const anchorX = Math.round(rx / CELL_SIZE) * CELL_SIZE;
+    const anchorZ = Math.round(rz / CELL_SIZE) * CELL_SIZE;
+
+    for (let i = 0; i < this.pigeons.length; i++) {
+      const p = this.pigeons[i];
+      const targetHomeX = anchorX + p.homeX;
+      const targetHomeZ = anchorZ + p.homeZ;
+
+      // Re-anchor cleanly if player drove far into a new cell
+      if (Math.hypot(p.x - targetHomeX, p.z - targetHomeZ) > 58 && p.flightTimer <= 0) {
+        p.x = targetHomeX;
+        p.z = targetHomeZ;
+        p.y = 0.26;
+      }
+
+      const dx = p.x - rx;
+      const dz = p.z - rz;
+      const distSq = dx * dx + dz * dz;
+
+      if (startleNear && p.flightTimer <= 0 && distSq < 8.5 * 8.5) {
+        const dist = Math.sqrt(distSq);
+        const inv = 1 / Math.max(dist, 0.25);
+        p.flightTimer = 2.4 + (i % 4) * 0.35;
+        p.velX = dx * inv * 6.2 + Math.cos(elapsed * 2 + p.phase) * 2.0;
+        p.velZ = dz * inv * 6.2 + Math.sin(elapsed * 2 + p.phase) * 2.0;
+        p.velY = 4.4 + (i % 3) * 0.85;
+      }
+
+      if (p.flightTimer > 0) {
+        p.flightTimer -= dt;
+        // Gently circle back toward sidewalk roost during second half of flight
+        if (p.flightTimer < 1.35) {
+          const toHomeX = targetHomeX - p.x;
+          const toHomeZ = targetHomeZ - p.z;
+          p.velX = THREE.MathUtils.lerp(p.velX, toHomeX * 1.4, dt * 2.6);
+          p.velZ = THREE.MathUtils.lerp(p.velZ, toHomeZ * 1.4, dt * 2.6);
+          p.velY = (0.26 - p.y) * 2.2;
+        } else {
+          p.velY -= 3.6 * dt;
+          if (p.y > 6.5) p.velY = Math.min(p.velY, 0.2);
+        }
+
+        p.x += p.velX * dt;
+        p.z += p.velZ * dt;
+        p.y = Math.max(0.26, p.y + p.velY * dt);
+
+        if (p.flightTimer <= 0 || (p.flightTimer < 0.4 && p.y <= 0.28)) {
+          p.flightTimer = 0;
+          p.y = 0.26;
+          p.velX = 0;
+          p.velY = 0;
+          p.velZ = 0;
+        }
+
+        const speedSq = p.velX * p.velX + p.velZ * p.velZ;
+        if (speedSq > 0.15) {
+          p.yaw = Math.atan2(p.velX, p.velZ);
+        }
+        const flap = Math.sin(elapsed * 26.0 + p.phase) * 0.72;
+        p.wingL.rotation.z = flap;
+        p.wingR.rotation.z = -flap;
+        p.root.rotation.set(0, p.yaw, 0);
+        p.root.position.set(p.x, p.y, p.z);
+      } else {
+        // Gentle sidewalk pecking bob & idle hopping
+        const hopPhase = elapsed * 2.6 + p.phase;
+        const peckTilt = Math.max(0, Math.sin(elapsed * 5.2 + p.phase * 2.0)) * 0.36;
+        p.wingL.rotation.z = 0.08;
+        p.wingR.rotation.z = -0.08;
+        p.root.rotation.set(peckTilt, p.yaw + Math.sin(hopPhase * 0.35) * 0.28, 0);
+        p.root.position.set(p.x, 0.26 + Math.max(0, Math.sin(hopPhase * 2.0)) * 0.025, p.z);
+      }
+    }
+  }
+
   private updateCrowdMobs(dt: number, elapsed: number): void {
     const rx = this.rickshaw.root.position.x;
     const rz = this.rickshaw.root.position.z;
     let nearestDist = Infinity;
     let activeChasers = 0;
+    let hasActiveProtesterChaser = false;
+    const chaseBubbles = this.textures.protestChaseBubbles;
 
     for (let i = this.mobs.length - 1; i >= 0; i--) {
       const m = this.mobs[i];
       const pos = m.rig.root.position;
       const distToPlayer = Math.hypot(pos.x - rx, pos.z - rz);
 
-      // Despawn shopkeeper cleanly once player escapes far away or injured owner walks off
-      if (distToPlayer > (m.injuredLeaving ? 42 : 64)) {
+      // Despawn mob cleanly once player escapes far away
+      if (distToPlayer > (m.injuredLeaving || m.chaseExpiredLeaving ? 44 : 68)) {
         this.scene.remove(m.rig.root);
         this.mobs.splice(i, 1);
         continue;
+      }
+
+      // Enforce strict 10-second maximum pursuit timer for angry protesters
+      if (
+        m.isProtester &&
+        !m.injuredLeaving &&
+        !m.chaseExpiredLeaving &&
+        m.chaseTimeLeft !== undefined
+      ) {
+        m.chaseTimeLeft -= dt;
+        if (m.chaseTimeLeft <= 0) {
+          m.chaseTimeLeft = 0;
+          m.chaseExpiredLeaving = true;
+          m.leaveTimer = 2.8;
+          const awayX = pos.x - rx;
+          const awayZ = pos.z - rz;
+          const sideSign = i % 2 === 0 ? 1 : -1;
+          const lx = awayX - awayZ * 0.42 * sideSign;
+          const lz = awayZ + awayX * 0.42 * sideSign;
+          const lLen = Math.hypot(lx, lz) || 1;
+          m.leaveDirX = lx / lLen;
+          m.leaveDirZ = lz / lLen;
+
+          let remainingProtesters = 0;
+          for (let j = 0; j < this.mobs.length; j++) {
+            const other = this.mobs[j];
+            if (
+              other !== m &&
+              other.isProtester &&
+              !other.injuredLeaving &&
+              !other.chaseExpiredLeaving
+            ) {
+              remainingProtesters++;
+            }
+          }
+          if (remainingProtesters === 0) {
+            this.emitPopup(
+              '😮‍💨 আন্দোলনকারীরা থেমে গেছে!',
+              'সর্বোচ্চ ১০ সেকেন্ড ধাওয়ার পর তারা পিছু ছেড়ে মিছিলে ফিরে যাচ্ছে।',
+              'bell'
+            );
+          }
+        }
       }
 
       if (m.fallenTimer > 0) {
@@ -5688,7 +6169,7 @@ export class DhakaGameEngine {
         continue;
       }
 
-      if (m.stunTimer > 0 && !m.injuredLeaving) {
+      if (m.stunTimer > 0 && !m.injuredLeaving && !m.chaseExpiredLeaving) {
         m.stunTimer -= dt;
         pos.x += m.knockVelX * dt;
         pos.z += m.knockVelZ * dt;
@@ -5698,8 +6179,8 @@ export class DhakaGameEngine {
         continue;
       }
 
-      // Injured shopkeeper ("আহত হয়ে খুঁড়িয়ে চলে যাওয়া") limps away and never resumes chasing
-      if (m.injuredLeaving) {
+      // Injured mob limps away OR 10-second-expired protester stops chasing and walks back
+      if (m.injuredLeaving || m.chaseExpiredLeaving) {
         m.leaveTimer -= dt;
         if (m.leaveTimer <= 0) {
           this.scene.remove(m.rig.root);
@@ -5707,22 +6188,25 @@ export class DhakaGameEngine {
           continue;
         }
 
-        const limpSpeed = 2.35;
-        pos.x += m.leaveDirX * limpSpeed * dt;
-        pos.z += m.leaveDirZ * limpSpeed * dt;
+        const leaveSpeed = m.injuredLeaving ? 2.35 : 2.85;
+        pos.x += m.leaveDirX * leaveSpeed * dt;
+        pos.z += m.leaveDirZ * leaveSpeed * dt;
         m.rig.root.rotation.y = Math.atan2(m.leaveDirX, m.leaveDirZ);
-        m.rig.root.rotation.z = 0.14; // Injured lean
+        m.rig.root.rotation.z = m.injuredLeaving ? 0.14 : 0;
 
-        const limpStride = elapsed * 5.8 + m.rig.phase;
-        pos.y = Math.abs(Math.sin(limpStride)) * 0.05;
-        m.rig.legL.rotation.x = Math.sin(limpStride) * 0.42;
-        m.rig.legR.rotation.x = -Math.sin(limpStride) * 0.18;
-        m.rig.armL.rotation.x = -0.35;
-        m.rig.armR.rotation.x = 0.45; // Lowered lathi arm while leaving
+        const strideRate = m.injuredLeaving ? 5.8 : 7.8;
+        const leaveStride = elapsed * strideRate + m.rig.phase;
+        pos.y = m.injuredLeaving ? Math.abs(Math.sin(leaveStride)) * 0.05 : 0;
+        m.rig.legL.rotation.x = Math.sin(leaveStride) * (m.injuredLeaving ? 0.42 : 0.5);
+        m.rig.legR.rotation.x = -Math.sin(leaveStride) * (m.injuredLeaving ? 0.18 : 0.5);
+        m.rig.armL.rotation.x = m.injuredLeaving ? -0.35 : -Math.sin(leaveStride) * 0.25;
+        m.rig.armR.rotation.x = 0.42; // Lowered lathi arm while leaving
         continue;
       }
 
       activeChasers++;
+      if (m.isProtester) hasActiveProtesterChaser = true;
+
       _v1.set(rx - pos.x, 0, rz - pos.z);
       const dist = _v1.length();
       if (dist < nearestDist) nearestDist = dist;
@@ -5730,25 +6214,71 @@ export class DhakaGameEngine {
         _v1.divideScalar(dist);
       }
 
-      const mobSpeed = (8.8 + this.wantedLevel * 1.1) * m.rig.speedFactor;
-      pos.x += _v1.x * mobSpeed * dt;
-      pos.z += _v1.z * mobSpeed * dt;
+      // Organic lateral pack spread for protester chasers when > 3.6m away so they swarm nicely
+      let moveDirX = _v1.x;
+      let moveDirZ = _v1.z;
+      if (m.isProtester && m.flankAngle && dist > 3.6) {
+        const ca = Math.cos(m.flankAngle);
+        const sa = Math.sin(m.flankAngle);
+        moveDirX = _v1.x * ca - _v1.z * sa;
+        moveDirZ = _v1.x * sa + _v1.z * ca;
+      }
+
+      const burstBonus =
+        m.isProtester && m.chaseTimeLeft !== undefined && m.chaseTimeLeft > 7.2 ? 1.45 : 0;
+      const baseChaseSpeed = m.isProtester
+        ? 10.6 + this.wantedLevel * 0.9 + burstBonus
+        : 8.8 + this.wantedLevel * 1.1;
+      const mobSpeed = baseChaseSpeed * m.rig.speedFactor;
+      pos.x += moveDirX * mobSpeed * dt;
+      pos.z += moveDirZ * mobSpeed * dt;
 
       m.rig.root.rotation.z = 0;
       m.rig.root.lookAt(rx, 0, rz);
 
-      const stride = elapsed * 13 * m.rig.speedFactor + m.rig.phase;
-      m.rig.legL.rotation.x = Math.sin(stride) * 0.65;
-      m.rig.legR.rotation.x = -Math.sin(stride) * 0.65;
-      m.rig.armL.rotation.x = -Math.sin(stride) * 0.55;
-      m.rig.armR.rotation.x = Math.sin(stride * 1.2) * 0.55;
+      const strideFreq = m.isProtester ? 14.5 : 13;
+      const stride = elapsed * strideFreq * m.rig.speedFactor + m.rig.phase;
+      m.rig.legL.rotation.x = Math.sin(stride) * 0.68;
+      m.rig.legR.rotation.x = -Math.sin(stride) * 0.68;
+
+      if (m.isProtester && dist < 3.6) {
+        // Furious close-range lathi & fist beating swing!
+        m.rig.armL.rotation.x = -1.75 + Math.cos(elapsed * 17 + m.rig.phase) * 0.9;
+        m.rig.armR.rotation.x = -2.25 + Math.sin(elapsed * 19 + m.rig.phase) * 0.98;
+      } else if (m.isProtester) {
+        // Raising bamboo lathi overhead while sprinting after the player
+        m.rig.armL.rotation.x = -Math.sin(stride) * 0.68;
+        m.rig.armR.rotation.x = -1.55 + Math.sin(stride * 1.15) * 0.48;
+      } else {
+        m.rig.armL.rotation.x = -Math.sin(stride) * 0.55;
+        m.rig.armR.rotation.x = Math.sin(stride * 1.2) * 0.55;
+      }
+
+      // Periodic angry shout bubbles while protesters chase
+      if (m.isProtester && chaseBubbles.length > 0 && m.shoutTimer !== undefined) {
+        m.shoutTimer -= dt;
+        if (m.shoutTimer <= 0) {
+          m.shoutTimer = 2.4 + Math.random() * 1.6;
+          if (dist < 28) {
+            this.spawnScoldBubble(
+              m.rig.root,
+              false,
+              1.75,
+              i,
+              chaseBubbles[(i + Math.floor(elapsed)) % chaseBubbles.length]
+            );
+          }
+        }
+      }
 
       if (dist < 4.8 && this.phase === GamePhase.PLAYING) {
         soundEngine.playDangerDewVoice();
       }
 
-      // Ramming the chasing shopkeeper with the rickshaw injures him so he limps away!
-      if (dist < 2.25 && (this.turboTimer > 0 || Math.abs(this.speed) > 3.2)) {
+      // Ramming threshold: protesters require real speed (>= 7.2 m/s) or turbo to knock down,
+      // otherwise they surround & beat the rickshaw!
+      const ramThreshold = m.isProtester ? 7.2 : 3.2;
+      if (dist < 2.25 && (this.turboTimer > 0 || Math.abs(this.speed) > ramThreshold)) {
         const launchSpeed = Math.max(9.5, Math.abs(this.speed) * 0.8);
         m.knockVelX = -_v1.x * launchSpeed;
         m.knockVelZ = -_v1.z * launchSpeed;
@@ -5769,14 +6299,33 @@ export class DhakaGameEngine {
 
         this.spawnScoldBubble(m.rig.root, false, 1.55);
         this.emitPopup(
-          '🤕 দোকানদার আহত!',
-          'রিকশার ধাক্কা খেয়ে দোকানদার খুঁড়িয়ে সরে যাচ্ছে!',
+          m.isProtester ? '🤕 আন্দোলনকারী ছিটকে পড়েছে!' : '🤕 দোকানদার আহত!',
+          m.isProtester
+            ? 'রিকশার ধাক্কা খেয়ে হামলাকারী খুঁড়িয়ে সরে যাচ্ছে!'
+            : 'রিকশার ধাক্কা খেয়ে দোকানদার খুঁড়িয়ে সরে যাচ্ছে!',
           'warning'
         );
         soundEngine.playHit();
         soundEngine.playDipjolVoice();
         this.cameraShake = Math.max(this.cameraShake, 0.18);
-      } else if (dist < 1.85 && this.turboTimer <= 0 && this.invincibleTimer <= 0) {
+      } else if (m.isProtester && dist < 2.55 && this.turboTimer <= 0 && this.invincibleTimer <= 0) {
+        // Protester catches up and beats the player's rickshaw with sticks & fists!
+        m.attackCooldown = (m.attackCooldown ?? 0) - dt;
+        if (m.attackCooldown <= 0) {
+          m.attackCooldown = 0.55;
+          soundEngine.playHit();
+          this.spawnDebrisBurst(rx, 0.9, rz, 4);
+          this.bounceVel += 0.85;
+          this.lateralVel += (Math.random() - 0.5) * 1.4;
+          this.cameraShake = Math.max(this.cameraShake, 0.16);
+          this.lastDamageMeta = {
+            causeBn: 'ক্ষিপ্ত আন্দোলনকারীদের লাঠি ও গণপিটুনিতে রিকশা চুরমার!',
+            dirX: _v1.x,
+            dirZ: _v1.z,
+          };
+          this.applyDamage(6.5);
+        }
+      } else if (!m.isProtester && dist < 1.85 && this.turboTimer <= 0 && this.invincibleTimer <= 0) {
         this.lastDamageMeta = {
           causeBn: 'ক্ষিপ্ত দোকানদারের লাঠির আঘাতে রিকশা ভেঙে চুরমার!',
           dirX: _v1.x,
@@ -5794,8 +6343,12 @@ export class DhakaGameEngine {
       const driverName = DRIVER_PROFILES[this.selectedDriverId].nameBn;
       this.triggerBreakingNews(
         'MOB_CHASE',
-        `লাইভ ধাওয়া: ক্ষিপ্ত দোকানদার পিছু নিয়েছেন!`,
-        `দ্রুত গতিতে রিকশা টানছেন ${driverName} · ধাক্কা দিয়ে দোকানদারকে কাবু করুন!`,
+        hasActiveProtesterChaser
+          ? 'লাইভ ধাওয়া: ক্ষিপ্ত আন্দোলনকারীরা লাঠি হাতে পিছু নিয়েছে!'
+          : 'লাইভ ধাওয়া: ক্ষিপ্ত দোকানদার পিছু নিয়েছেন!',
+        hasActiveProtesterChaser
+          ? `মিছিলে হামলার পর ${driverName}-কে ধরতে কর্মীদের ধাওয়া · দ্রুত গতিতে পালান!`
+          : `দ্রুত গতিতে রিকশা টানছেন ${driverName} · ধাক্কা দিয়ে দোকানদারকে কাবু করুন!`,
         false
       );
     }
@@ -6159,6 +6712,8 @@ export class DhakaGameEngine {
       chantTimer: 2.8,
       exciteTimer: 3.0,
       hitCooldown: 0,
+      chaseSpawnCooldown: 0,
+      wantedEscalated: false,
     };
 
     const initDist = Math.hypot(centerX - rx, centerZ - rz);
@@ -6202,6 +6757,7 @@ export class DhakaGameEngine {
     ev.lifeTimer -= dt;
     if (ev.exciteTimer > 0) ev.exciteTimer = Math.max(0, ev.exciteTimer - dt);
     if (ev.hitCooldown > 0) ev.hitCooldown = Math.max(0, ev.hitCooldown - dt);
+    if (ev.chaseSpawnCooldown > 0) ev.chaseSpawnCooldown = Math.max(0, ev.chaseSpawnCooldown - dt);
 
     const rx = this.rickshaw.root.position.x;
     const rz = this.rickshaw.root.position.z;
@@ -6333,44 +6889,56 @@ export class DhakaGameEngine {
       }
     }
 
-    // Crowd perimeter deflection & brawl damage if rickshaw enters the two-faction standoff/clash zone
+    // Crowd attack / perimeter deflection: attacking protesters makes furious stick-wielding protesters chase you for up to 10s!
     const alongOffset = ev.axis === 'Z' ? dz : dx;
     const latOffset = ev.axis === 'Z' ? dx : dz;
-    const clashLatLimit = ev.stage === 'clash' ? 3.65 : 3.2;
-    if (Math.abs(alongOffset) < 8.6 && Math.abs(latOffset) < clashLatLimit) {
+    const clashLatLimit = ev.stage === 'clash' ? 3.85 : 3.4;
+    if (Math.abs(alongOffset) < 9.5 && Math.abs(latOffset) < clashLatLimit) {
+      const impactSpeed = Math.abs(this.speed);
       const pushDir = latOffset >= 0 ? 1 : -1;
-      const pushOut = clashLatLimit + 0.18;
+      const pushOut = clashLatLimit + 0.28;
       if (ev.axis === 'Z') {
         this.rickshaw.root.position.x = ev.centerX + pushDir * pushOut;
       } else {
         this.rickshaw.root.position.z = ev.centerZ + pushDir * pushOut;
       }
       this.lateralVel *= -0.45;
-      this.speed *= 0.65;
+      this.speed *= 0.62;
 
       if (ev.hitCooldown <= 0) {
         ev.hitCooldown = 1.05;
-        ev.exciteTimer = 2.8;
-        this.bounceVel += 1.5;
-        this.cameraShake = Math.max(this.cameraShake, 0.24);
+        ev.stage = 'clash';
+        ev.exciteTimer = 4.5;
+        ev.clashBlend = Math.max(ev.clashBlend, 0.55);
+        this.bounceVel += 1.65;
+        this.cameraShake = Math.max(this.cameraShake, 0.28);
+        this.spawnDebrisBurst(rx, 0.9, rz, 12);
         soundEngine.playHit();
-        if (ev.stage === 'clash') soundEngine.playProtestClashSound(1.0);
-        else soundEngine.playProtestChant(ev.bubbleStep + 1, 1.0, 'standoff');
-        this.emitPopup(
-          ev.stage === 'clash' ? '⚔️ মারামারির ভেতরে ধাক্কা!' : '✊ মিছিলের ভিড়ে ধাক্কা!',
-          'বিপরীত পাশের ফাঁকা লেন দিয়ে দ্রুত বের হয়ে যান!',
-          'warning'
-        );
-        if (Math.abs(this.speed) > 5.5 && this.invincibleTimer <= 0) {
+        soundEngine.playProtestClashSound(1.0);
+        soundEngine.playProtestChant(ev.bubbleStep + 1, 1.0, 'clash');
+
+        if (ev.chaseSpawnCooldown <= 0) {
+          ev.chaseSpawnCooldown = 3.5;
+          this.spawnProtestChasers(ev, impactSpeed);
+          if (!ev.wantedEscalated && this.wantedLevel < 5) {
+            ev.wantedEscalated = true;
+            this.escalateWantedLevel(this.wantedLevel + 1, true);
+          }
+        } else {
+          this.emitPopup(
+            '⚔️ মিছিলের ভিড়ে ধাক্কা!',
+            'ক্ষিপ্ত কর্মীরা পিছু ছুটেছে — দ্রুত সরে যান!',
+            'warning'
+          );
+        }
+
+        if (impactSpeed > 6.5 && this.invincibleTimer <= 0) {
           this.lastDamageMeta = {
-            causeBn:
-              ev.stage === 'clash'
-                ? 'দুই দলের মারামারির ভেতর পড়ে রিকশা ভেঙে গেছে!'
-                : 'রাজপথের মুখোমুখি মিছিলের ভিড়ে ধাক্কা লেগে রিকশা উল্টে গেছে!',
+            causeBn: 'মিছিলের ওপর রিকশা তুলে দেওয়ায় সংঘর্ষে রিকশা ভেঙে গেছে!',
             dirX: ev.axis === 'Z' ? -pushDir : 0,
             dirZ: ev.axis === 'Z' ? 0 : -pushDir,
           };
-          this.applyDamage(ev.stage === 'clash' ? 9 : 6);
+          this.applyDamage(5);
         }
       }
     }
@@ -6850,6 +7418,7 @@ export class DhakaGameEngine {
     this.updateBrokenRickshawParts(dt * debrisTimeScale);
     this.updateDebris(dt * debrisTimeScale);
     this.updateCrows(elapsed);
+    this.updatePigeons(dt, elapsed, false);
     this.applyReplayPoseAndCamera(clip, this.replayClipTime, dt, false);
 
     this.replayHudEmitAcc += dt;
@@ -7057,7 +7626,10 @@ export class DhakaGameEngine {
       turboRemainingRatio: this.turboTimer / TURBO_DURATION_SEC,
       invincibleRemainingRatio: this.invincibleTimer / INVINCIBLE_DURATION_SEC,
       jhalMuriRemainingRatio: this.jhalMuriTimer / JHAL_MURI_DURATION_SEC,
-      activeMobCount: this.mobs.reduce((cnt, m) => cnt + (m.injuredLeaving ? 0 : 1), 0),
+      activeMobCount: this.mobs.reduce(
+        (cnt, m) => cnt + (m.injuredLeaving || m.chaseExpiredLeaving ? 0 : 1),
+        0
+      ),
       trafficCount: this.traffic.length,
       trafficSignal: this.activeCrossingHudInfo,
       weather: this.weather,

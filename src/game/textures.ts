@@ -60,6 +60,7 @@ export interface ProceduralTexturePack {
   protestFlagB: THREE.CanvasTexture;
   protestBubblesB: THREE.CanvasTexture[];
   protestClashBubbles: THREE.CanvasTexture[];
+  protestChaseBubbles: THREE.CanvasTexture[];
   uTurnRoadMark: THREE.CanvasTexture;
   uTurnSign: THREE.CanvasTexture;
   metroPillarBadge: THREE.CanvasTexture;
@@ -692,14 +693,32 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     sCtx.strokeStyle = s.border;
     sCtx.lineWidth = 8;
     sCtx.strokeRect(6, 6, 500, 116);
-    sCtx.fillStyle = '#ffffff';
-    sCtx.font = 'bold 42px "Hind Siliguri", sans-serif';
     sCtx.textAlign = 'center';
     sCtx.textBaseline = 'middle';
-    sCtx.fillText(s.title, 256, 50);
+    sCtx.shadowColor = 'rgba(0, 0, 0, 0.48)';
+    sCtx.shadowBlur = 4;
+    sCtx.shadowOffsetY = 2;
+
+    let titlePx = 40;
+    sCtx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (titlePx > 26 && sCtx.measureText(s.title).width > 468) {
+      titlePx -= 2;
+      sCtx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
+    sCtx.fillStyle = '#ffffff';
+    sCtx.fillText(s.title, 256, 48, 468);
+
+    let subPx = 23;
+    sCtx.font = `600 ${subPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (subPx > 15 && sCtx.measureText(s.sub).width > 472) {
+      subPx -= 1;
+      sCtx.font = `600 ${subPx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
     sCtx.fillStyle = s.border;
-    sCtx.font = '600 24px "Hind Siliguri", sans-serif';
-    sCtx.fillText(s.sub, 256, 95);
+    sCtx.fillText(s.sub, 256, 94, 472);
+    sCtx.shadowBlur = 0;
+    sCtx.shadowOffsetY = 0;
+
     const tex = finalizeColorTexture(sCanvas, maxAnisotropy);
     allTextures.push(tex);
     return tex;
@@ -1468,18 +1487,27 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
 
   // 19. OBAIDUL QUADER PHOTO FACE TEXTURE
   const texLoader = new THREE.TextureLoader();
+  const baseAssetUrl = `${import.meta.env.BASE_URL}assets/aistudio/`;
   const kaderFace = texLoader.load(
-    '/assets/aistudio/WhatsApp_Image_2026-10-25_at_1.33.47_PM_72f9cad8.jpeg'
+    `${baseAssetUrl}WhatsApp_Image_2026-10-25_at_1.33.47_PM_72f9cad8.jpeg`,
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAnisotropy;
+      tex.needsUpdate = true;
+    }
   );
   kaderFace.colorSpace = THREE.SRGBColorSpace;
   allTextures.push(kaderFace);
 
   // 19b. FIRST BUILDING STARTING ELECTION BILLBOARD BANNER ("মগা মার্কায় ভোট দিন")
   const startElectionBanner = texLoader.load(
-    '/assets/aistudio/WhatsApp_Image_2026-12-01_at_4.56.36_PM_7fc35c91.jpeg',
+    `${baseAssetUrl}WhatsApp_Image_2026-12-01_at_4.56.36_PM_7fc35c91.jpeg`,
     (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = maxAnisotropy;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
       tex.needsUpdate = true;
     }
   );
@@ -2435,7 +2463,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     return tex;
   });
 
-  // 32C. PROJECTING SIDE BLADE SIGNS FOR OPEN SHOPS (128x256)
+  // 32C. PROJECTING SIDE BLADE SIGNS FOR OPEN SHOPS (256x512 crisp 1:2 vertical)
   const openShopBladeDefs = [
     { bg: '#065f46', accent: '#4ade80', t1: 'খোলা', t2: 'ফার্মেসি', t3: '২৪ ঘণ্টা' },
     { bg: '#92400e', accent: '#facc15', t1: 'মায়ের দোয়া', t2: 'মুদি স্টোর', t3: 'খোলা আছে' },
@@ -2444,25 +2472,30 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   ];
   const openShopBladeSigns = openShopBladeDefs.map((bd) => {
     const can = document.createElement('canvas');
-    can.width = 128;
-    can.height = 256;
+    can.width = 256;
+    can.height = 512;
     const ctx = can.getContext('2d')!;
     ctx.fillStyle = bd.bg;
-    ctx.fillRect(0, 0, 128, 256);
+    ctx.fillRect(0, 0, 256, 512);
     ctx.strokeStyle = bd.accent;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(5, 5, 118, 246);
+    ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 236, 492);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
     ctx.fillStyle = bd.accent;
-    ctx.font = 'bold 24px "Hind Siliguri", sans-serif';
-    ctx.fillText(bd.t1, 64, 62, 108);
+    ctx.font = 'bold 42px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    ctx.fillText(bd.t1, 128, 124, 214);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 26px "Hind Siliguri", sans-serif';
-    ctx.fillText(bd.t2, 64, 128, 108);
+    ctx.font = 'bold 46px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    ctx.fillText(bd.t2, 128, 256, 214);
     ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 20px "Hind Siliguri", sans-serif';
-    ctx.fillText(bd.t3, 64, 194, 108);
+    ctx.font = 'bold 34px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    ctx.fillText(bd.t3, 128, 388, 214);
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
     const tex = finalizeColorTexture(can, maxAnisotropy, 1, 1);
     allTextures.push(tex);
     return tex;
@@ -3277,6 +3310,16 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     buildScoldBubbleTex(line, accent, tag)
   );
 
+  const protestChaseLines: Array<[string, string, string]> = [
+    ['হামলা করসস?! ধর ওরে!', '#dc2626', '😡 ক্ষিপ্ত আন্দোলনকারী'],
+    ['পালাবি কই! লাঠি দিয়ে মার!', '#b91c1c', '💥 পিছু ধাওয়া!'],
+    ['রিকশা থামা — ধর শালাকে!', '#1d4ed8', '⚔️ মিছিলের ধাওয়া'],
+    ['আন্দোলনে গায়ে হাত?! মার ওরে!', '#ea580c', '🚨 ধাওয়া-পাল্টা ধাওয়া'],
+  ];
+  const protestChaseBubbles = protestChaseLines.map(([line, accent, tag]) =>
+    buildScoldBubbleTex(line, accent, tag)
+  );
+
   // 36. U-TURN BAY ROAD MARKING DECAL (256x256 transparent)
   const uMarkCanvas = document.createElement('canvas');
   uMarkCanvas.width = 256;
@@ -3402,17 +3445,22 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     kCtx.fillStyle = badgeBg;
     kCtx.fillRect(24, 18, 464, 40);
     kCtx.fillStyle = '#09090b';
-    kCtx.font = 'bold 23px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    kCtx.font = 'bold 22px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
     kCtx.textAlign = 'center';
-    kCtx.fillText(badgeText, 256, 46);
+    kCtx.fillText(badgeText, 256, 45, 448);
 
+    let titlePx = 40;
+    kCtx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    while (titlePx > 28 && kCtx.measureText(title).width > 448) {
+      titlePx -= 2;
+      kCtx.font = `bold ${titlePx}px "Hind Siliguri", "Noto Sans Bengali", sans-serif`;
+    }
     kCtx.fillStyle = '#ffffff';
-    kCtx.font = 'bold 42px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-    kCtx.fillText(title, 256, 108);
+    kCtx.fillText(title, 256, 108, 448);
 
     kCtx.fillStyle = '#fef08a';
-    kCtx.font = 'bold 24px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-    kCtx.fillText(sub, 256, 154);
+    kCtx.font = 'bold 23px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+    kCtx.fillText(sub, 256, 154, 456);
 
     const tex = finalizeColorTexture(kCanvas, maxAnisotropy, 1, 1);
     allTextures.push(tex);
@@ -3514,6 +3562,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     protestFlagB,
     protestBubblesB,
     protestClashBubbles,
+    protestChaseBubbles,
     uTurnRoadMark,
     uTurnSign,
     metroPillarBadge,

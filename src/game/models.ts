@@ -17,6 +17,7 @@ import {
   createUniqueStreetVendorModel,
 } from './sidewalkVendorGenerator';
 import { RoadHazardKind, createRoadHazardModel } from './roadHazardModels';
+import { createDiverseDhakaNpcModel } from './npcModels';
 export {
   createCngModel,
   createDhakaBusModel,
@@ -181,6 +182,23 @@ export interface KiteRig {
   centerZ: number;
   baseY: number;
   phase: number;
+}
+
+export interface PigeonBirdRig {
+  root: THREE.Group;
+  wingL: THREE.Mesh;
+  wingR: THREE.Mesh;
+  homeX: number;
+  homeZ: number;
+  x: number;
+  y: number;
+  z: number;
+  velX: number;
+  velY: number;
+  velZ: number;
+  yaw: number;
+  phase: number;
+  flightTimer: number;
 }
 
 function createSpokedWheel(radius: number, tireTube: number): THREE.Group {
@@ -851,11 +869,8 @@ export function createShobjiStallModel(textures: ProceduralTexturePack): THREE.G
 
   // Signboard: "তাজা সবজির আড়ৎ"
   const signTex = textures.shopSigns[0];
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 0.5, 0.06),
-    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45 })
-  );
-  signMesh.position.set(0, 1.95, 0.7);
+  const signMesh = createFramedModelSign(2.08, 0.52, signTex, 0x14532d, 0.05, true);
+  signMesh.position.set(0, 1.98, 0.72);
   stall.add(signMesh);
 
   // Piles of fresh Bangladeshi vegetables!
@@ -937,11 +952,8 @@ export function createStallModel(
   stall.add(roof);
 
   const signTex = textures.shopSigns[(variant + 1) % textures.shopSigns.length];
-  const signMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1.9, 0.46, 0.06),
-    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45 })
-  );
-  signMesh.position.set(0, 1.88, 0.62);
+  const signMesh = createFramedModelSign(1.92, 0.48, signTex, 0x292524, 0.05, true);
+  signMesh.position.set(0, 1.92, 0.65);
   stall.add(signMesh);
 
   // Wares
@@ -1180,7 +1192,11 @@ export function createBorkaWomanModel(seed: number, textures: ProceduralTextureP
  * Spawns in randomized Dhaka shopkeeper attire (panjabi, shirt, t-shirt, waistcoat,
  * lungi/trouser, optional gamcha/tupi/cap) waving a bamboo stick.
  */
-export function createMobModel(seed: number, textures: ProceduralTexturePack): MobRig {
+export function createMobModel(
+  seed: number,
+  textures: ProceduralTexturePack,
+  protesterFaction?: 0 | 1
+): MobRig {
   const root = new THREE.Group();
   root.add(createContactShadowMesh(textures.contactShadow, 0.85, 0.85));
 
@@ -1188,25 +1204,36 @@ export function createMobModel(seed: number, textures: ProceduralTexturePack): M
   const h2 = Math.abs(((seed + 17) * 2246822519) >>> 0);
   const h3 = Math.abs(((seed + 53) * 3266489917) >>> 0);
 
-  const outfitStyle = h1 % 4; // 0: Panjabi, 1: Casual Shirt, 2: T-Shirt/Polo, 3: Vest over Fatua
-  const wearsLungi = (h2 % 5) !== 0; // 80% traditional lungi, 20% trouser/pajama
-  const headStyle = h3 % 4; // 0: Gamcha headband, 1: White Tupi, 2: Shoulder gamcha + hair, 3: Cap + hair
+  const isProtester = protesterFaction !== undefined;
+  const outfitStyle = isProtester ? (h1 % 3 === 0 ? 0 : h1 % 3 === 1 ? 1 : 3) : h1 % 4;
+  const wearsLungi = isProtester ? false : (h2 % 5) !== 0; // Protesters wear pants/pajama, shopkeepers 80% lungi
+  const headStyle = isProtester ? 0 : h3 % 4; // Protesters wear rally headbands
 
   const skinPalette = [0xc68642, 0xd99b78, 0xb5743c, 0x8d5524];
-  const topPalette = [
-    0xe8e4d8,
-    0xe6d68c,
-    0x3b8cb5,
-    0xd46175,
-    0x92cbb3,
-    0x157238,
-    0xb8640b,
-    0x1d47b5,
-    0xd4d9df,
-    0xa81f1f,
-  ];
-  const pantPalette = [0x1e293b, 0x334155, 0x27272a, 0xe4dfd3, 0x451a03];
-  const gamchaColors = [0xdc2626, 0xea580c, 0x059669, 0x991b1b];
+  const topPalette =
+    protesterFaction === 0
+      ? [0xf8fafc, 0xdc2626, 0x15803d, 0x18181b, 0xb91c1c, 0xe2e8f0]
+      : protesterFaction === 1
+        ? [0x1d4ed8, 0x1e3a8a, 0xf8fafc, 0xca8a04, 0x0369a1, 0x312e81]
+        : [
+            0xe8e4d8,
+            0xe6d68c,
+            0x3b8cb5,
+            0xd46175,
+            0x92cbb3,
+            0x157238,
+            0xb8640b,
+            0x1d47b5,
+            0xd4d9df,
+            0xa81f1f,
+          ];
+  const pantPalette = [0x111827, 0x1e293b, 0x27272a, 0x334155, 0x451a03];
+  const gamchaColors =
+    protesterFaction === 0
+      ? [0xdc2626, 0x18181b, 0x15803d, 0xb91c1c]
+      : protesterFaction === 1
+        ? [0x1d4ed8, 0xfacc15, 0x18181b, 0x1e3a8a]
+        : [0xdc2626, 0xea580c, 0x059669, 0x991b1b];
 
   const lungiTex = textures.lungis[h2 % textures.lungis.length];
   const skinMat = new THREE.MeshStandardMaterial({
@@ -1220,7 +1247,10 @@ export function createMobModel(seed: number, textures: ProceduralTexturePack): M
   const lowerMat = wearsLungi
     ? new THREE.MeshStandardMaterial({ map: lungiTex, roughness: 0.78 })
     : new THREE.MeshStandardMaterial({ color: pantPalette[h3 % pantPalette.length], roughness: 0.76 });
-  const stickMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 });
+  const stickMat = new THREE.MeshStandardMaterial({
+    color: isProtester ? 0xa16207 : 0xd97706,
+    roughness: 0.65,
+  });
   const gamchaMat = new THREE.MeshStandardMaterial({
     color: gamchaColors[h1 % gamchaColors.length],
     roughness: 0.75,
@@ -1267,7 +1297,7 @@ export function createMobModel(seed: number, textures: ProceduralTexturePack): M
     root.add(placket);
   }
 
-  if (headStyle === 2 || outfitStyle === 1) {
+  if (headStyle === 2 || (!isProtester && outfitStyle === 1)) {
     const shoulderGamcha = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.29), gamchaMat);
     shoulderGamcha.position.set(-0.15, 1.15, 0);
     shoulderGamcha.rotation.z = 0.07;
@@ -1469,15 +1499,9 @@ export function createRoadsideBlock(
   group.add(waterTank);
 
   const signTex = textures.shopSigns[index % textures.shopSigns.length];
-  const signBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 1.25, 5.4),
-    new THREE.MeshStandardMaterial({
-      map: signTex,
-      roughness: 0.62,
-      metalness: 0.05,
-    })
-  );
-  signBoard.position.set(side * 11.95, 3.3, 0);
+  const signBoard = createFramedModelSign(5.0, 1.25, signTex, 0x1e293b, 0.1, false);
+  signBoard.position.set(side * 12.02, 3.3, 0);
+  signBoard.rotation.y = -side * (Math.PI / 2);
   group.add(signBoard);
 
   // 1. Street-Facing Wall Bangladeshi Posters (Tufan cinema, UCC/Udvash coaching, election shubheccha, herbal, 4g)
@@ -2839,7 +2863,7 @@ function getDhakaDirSignTex(variant: number): THREE.CanvasTexture {
 
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 34px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-      ctx.fillText(c.top, 280, 62);
+      ctx.fillText(c.top, 296, 62, 352);
 
       ctx.strokeStyle = 'rgba(255,255,255,0.45)';
       ctx.lineWidth = 3;
@@ -2851,16 +2875,47 @@ function getDhakaDirSignTex(variant: number): THREE.CanvasTexture {
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 28px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(c.left, 28, 158);
+      ctx.fillText(c.left, 28, 158, 250);
       ctx.textAlign = 'right';
-      ctx.fillText(c.right, 484, 212);
+      ctx.fillText(c.right, 484, 212, 260);
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
       return tex;
     });
   }
   return cachedDirSignTex[Math.abs(variant) % cachedDirSignTex.length];
+}
+
+function createFramedModelSign(
+  w: number,
+  h: number,
+  tex: THREE.Texture,
+  frameHex = 0x1e293b,
+  depth = 0.06,
+  doubleSided = false
+): THREE.Group {
+  const board = new THREE.Group();
+  const backing = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.08, h + 0.08, depth),
+    new THREE.MeshStandardMaterial({ color: frameHex, roughness: 0.56, metalness: 0.35 })
+  );
+  board.add(backing);
+
+  const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+  const faceGeo = new THREE.PlaneGeometry(w, h);
+  const front = new THREE.Mesh(faceGeo, faceMat);
+  front.position.z = depth * 0.5 + 0.008;
+  board.add(front);
+
+  if (doubleSided) {
+    const back = new THREE.Mesh(faceGeo, faceMat);
+    back.position.z = -depth * 0.5 - 0.008;
+    back.rotation.y = Math.PI;
+    board.add(back);
+  }
+  return board;
 }
 
 function getBusShelterHeaderTex(variant: number): THREE.CanvasTexture {
@@ -2883,12 +2938,13 @@ function getBusShelterHeaderTex(variant: number): THREE.CanvasTexture {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 30px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(l.title, 256, 58);
+      ctx.fillText(l.title, 256, 58, 468);
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 20px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-      ctx.fillText(l.sub, 256, 98);
+      ctx.fillText(l.sub, 256, 98, 460);
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
       return tex;
     });
   }
@@ -2985,10 +3041,6 @@ export function createDhakaBusShelterModel(variant: number): THREE.Group {
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.5, metalness: 0.25 });
   const redTrimMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
   const benchMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, metalness: 0.6 });
-  const boardMat = new THREE.MeshStandardMaterial({
-    map: getBusShelterHeaderTex(variant),
-    roughness: 0.35,
-  });
 
   // Back wall frame pillars
   [-1.85, 0, 1.85].forEach((pz) => {
@@ -3003,9 +3055,9 @@ export function createDhakaBusShelterModel(variant: number): THREE.Group {
   roof.rotation.z = -0.1;
   shelter.add(roof);
 
-  // Red accent fascia + Bengali route signboard
-  const fascia = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 4.15), boardMat);
-  fascia.position.set(0.75, 2.68, 0);
+  // Red accent fascia + Bengali route signboard facing street (+X)
+  const fascia = createFramedModelSign(3.0, 0.75, getBusShelterHeaderTex(variant), 0x064e3b, 0.08, true);
+  fascia.position.set(0.76, 2.86, 0);
   fascia.rotation.y = Math.PI / 2;
   shelter.add(fascia);
 
@@ -3322,6 +3374,81 @@ export function createDhakaKiteFlock(count = 6): KiteRig[] {
 }
 
 /**
+ * DHAKA FOOTPATH & ROOFTOP PIGEON FLOCK ("ঢাকার রাস্তার কবুতর ঝাঁক")
+ * Plump slate-grey city pigeons pecking along curbs that burst into flight when a rickshaw or bell passes nearby!
+ */
+export function createDhakaPigeonFlock(count = 14): PigeonBirdRig[] {
+  const greyMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 });
+  const neckMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.62 });
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.68, side: THREE.DoubleSide });
+  const beakMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+
+  const bodyGeo = new THREE.SphereGeometry(0.12, 7, 6);
+  bodyGeo.scale(0.85, 0.85, 1.35);
+  const headGeo = new THREE.SphereGeometry(0.068, 6, 6);
+  const beakGeo = new THREE.ConeGeometry(0.02, 0.06, 5);
+  beakGeo.rotateX(Math.PI / 2);
+  const wingGeoL = new THREE.PlaneGeometry(0.22, 0.1);
+  wingGeoL.translate(-0.11, 0, 0);
+  const wingGeoR = new THREE.PlaneGeometry(0.22, 0.1);
+  wingGeoR.translate(0.11, 0, 0);
+
+  const pigeons: PigeonBirdRig[] = [];
+  for (let i = 0; i < count; i++) {
+    const root = new THREE.Group();
+
+    const body = new THREE.Mesh(bodyGeo, i % 3 === 0 ? neckMat : greyMat);
+    body.position.set(0, 0.14, 0);
+    root.add(body);
+
+    const head = new THREE.Mesh(headGeo, neckMat);
+    head.position.set(0, 0.24, 0.11);
+    root.add(head);
+
+    const beak = new THREE.Mesh(beakGeo, beakMat);
+    beak.position.set(0, 0.23, 0.18);
+    root.add(beak);
+
+    const wingL = new THREE.Mesh(wingGeoL, wingMat);
+    wingL.position.set(-0.06, 0.17, 0);
+    wingL.rotation.x = Math.PI / 2;
+    root.add(wingL);
+
+    const wingR = new THREE.Mesh(wingGeoR, wingMat);
+    wingR.position.set(0.06, 0.17, 0);
+    wingR.rotation.x = Math.PI / 2;
+    root.add(wingR);
+
+    const cluster = Math.floor(i / 4);
+    const inCluster = i % 4;
+    const side = cluster % 2 === 0 ? -1 : 1;
+    const baseHomeX = cluster < 2 ? side * 9.35 : (cluster - 2.5) * 14 + side * 6.0;
+    const baseHomeZ = cluster < 2 ? (cluster === 0 ? -16.5 : 22.0) : side * 9.35;
+    const homeX = baseHomeX + ((inCluster % 2) - 0.5) * 1.1;
+    const homeZ = baseHomeZ + (Math.floor(inCluster / 2) - 0.5) * 1.2;
+
+    root.position.set(homeX, 0.26, homeZ);
+    pigeons.push({
+      root,
+      wingL,
+      wingR,
+      homeX,
+      homeZ,
+      x: homeX,
+      y: 0.26,
+      z: homeZ,
+      velX: 0,
+      velY: 0,
+      velZ: 0,
+      yaw: (i * 1.7) % (Math.PI * 2),
+      phase: (i * 2.13) % (Math.PI * 2),
+      flightTimer: 0,
+    });
+  }
+  return pigeons;
+}
+
+/**
  * DHAKA 4-LANE AVENUE CENTER MEDIAN DIVIDER & FLOWER PLANTER ("সড়ক বিভাজক ও ফুলের বাগান")
  */
 export function createDhakaMedianDividerModel(
@@ -3415,13 +3542,12 @@ export function createUTurnBayMarkerModel(textures: ProceduralTexturePack): THRE
 
   // DMP Blue Reflective "ইউ-টার্ন / U-TURN" Signboards on both median noses (+/-4.45m)
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.72 });
-  const signMat = new THREE.MeshStandardMaterial({ map: textures.uTurnSign, roughness: 0.55 });
   [-4.45, 4.45].forEach((sz, idx) => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.75, 6), poleMat);
     post.position.set(0, 1.38, sz);
     bay.add(post);
 
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.08), signMat);
+    const plate = createFramedModelSign(0.92, 0.92, textures.uTurnSign, 0x1e3a8a, 0.06, true);
     plate.position.set(0, 2.45, sz);
     if (idx === 1) plate.rotation.y = Math.PI;
     bay.add(plate);
@@ -3448,14 +3574,15 @@ export function createCngLegunaStandBoardModel(): THREE.Group {
   ctx.lineWidth = 8;
   ctx.strokeRect(6, 6, 244, 116);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 26px "Hind Siliguri", sans-serif';
+  ctx.font = 'bold 25px "Hind Siliguri", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('সিএনজি ও লেগুনা স্ট্যান্ড', 128, 54);
+  ctx.fillText('সিএনজি ও লেগুনা স্ট্যান্ড', 128, 54, 232);
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 18px "Hind Siliguri", sans-serif';
-  ctx.fillText('নির্ধারিত স্টপেজ • ঢাকা', 128, 94);
+  ctx.fillText('নির্ধারিত স্টপেজ • ঢাকা', 128, 94, 228);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
 
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.0, 6), poleMat);
   pole.position.set(0, 1.5, 0);
@@ -3465,10 +3592,7 @@ export function createCngLegunaStandBoardModel(): THREE.Group {
   base.position.set(0, 0.125, 0);
   stand.add(base);
 
-  const board = new THREE.Mesh(
-    new THREE.BoxGeometry(1.38, 0.72, 0.08),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.58 })
-  );
+  const board = createFramedModelSign(1.4, 0.7, tex, 0x0f172a, 0.06, true);
   board.position.set(0, 2.75, 0);
   stand.add(board);
 
@@ -3579,6 +3703,12 @@ export function createDhakaTongChaStallModel(textures: ProceduralTexturePack): T
   bananaBunch.position.set(0.95, 1.65, -0.75);
   tong.add(bananaBunch);
 
+  // Hanging signboard along road-facing awning (+X)
+  const tongSign = createFramedModelSign(1.88, 0.47, textures.shopSigns[2], 0x064e3b, 0.05, true);
+  tongSign.position.set(1.24, 2.15, 0);
+  tongSign.rotation.y = Math.PI / 2;
+  tong.add(tongSign);
+
   // Roadside wooden tea-drinker bench in front
   const bench = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 1.55), benchMat);
   bench.position.set(1.22, 0.21, 0);
@@ -3647,15 +3777,7 @@ export function createChaiBreakKioskModel(textures: ProceduralTexturePack): THRE
   kiosk.add(trim);
 
   // Prominent dual-sided rooftop signboard ("স্পেশাল চা-ব্রেক")
-  const signMat = new THREE.MeshStandardMaterial({ map: textures.chaiBreakKioskSign, roughness: 0.58 });
-  const signBox = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.88, 0.1), [
-    baseMat,
-    baseMat,
-    baseMat,
-    baseMat,
-    signMat,
-    signMat,
-  ]);
+  const signBox = createFramedModelSign(2.4, 0.9, textures.chaiBreakKioskSign, 0x064e3b, 0.08, true);
   signBox.position.set(0, 2.66, 0.35);
   kiosk.add(signBox);
 
@@ -3726,15 +3848,7 @@ export function createJhalMuriKioskModel(textures: ProceduralTexturePack): THREE
   kiosk.add(uCanopy);
 
   // Prominent dual-sided signboard ("মামার ঝালমুড়ি")
-  const signMat = new THREE.MeshStandardMaterial({ map: textures.jhalMuriKioskSign, roughness: 0.58 });
-  const signBox = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.84, 0.1), [
-    bodyMat,
-    bodyMat,
-    bodyMat,
-    bodyMat,
-    signMat,
-    signMat,
-  ]);
+  const signBox = createFramedModelSign(2.24, 0.84, textures.jhalMuriKioskSign, 0x9a3412, 0.08, true);
   signBox.position.set(0, 2.95, 0.24);
   kiosk.add(signBox);
 
@@ -3837,16 +3951,12 @@ export function createFootpathRailingModel(length = 5.4): THREE.Group {
 export function createDhakaDirectionSignModel(variant: number): THREE.Group {
   const sign = new THREE.Group();
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.7 });
-  const boardMat = new THREE.MeshStandardMaterial({
-    map: getDhakaDirSignTex(variant),
-    roughness: 0.35,
-  });
 
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 4.1, 6), metalMat);
   post.position.set(0, 2.05, 0);
   sign.add(post);
 
-  const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.3, 0.08), boardMat);
+  const board = createFramedModelSign(2.6, 1.3, getDhakaDirSignTex(variant), 0x334155, 0.07, true);
   board.position.set(0, 3.65, 0);
   sign.add(board);
 
@@ -4526,11 +4636,11 @@ export function createFirstBuildingElectionBannerModel(
     polygonOffsetFactor: -1,
   });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(7.44, 4.8), bannerMat);
-  face.position.set(0, 0, 0.1);
+  face.position.set(0, 0, 0.12);
   rig.add(face);
 
   // Rear heavy steel mounting struts bolting flush into the building wall
-  const strutGeo = new THREE.BoxGeometry(0.14, 0.14, 0.72);
+  const strutGeo = new THREE.BoxGeometry(0.16, 0.16, 1.45);
   [
     [-2.75, 1.75],
     [2.75, 1.75],
@@ -4538,7 +4648,7 @@ export function createFirstBuildingElectionBannerModel(
     [2.75, -1.75],
   ].forEach(([sx, sy]) => {
     const strut = new THREE.Mesh(strutGeo, steelMat);
-    strut.position.set(sx, sy, -0.36);
+    strut.position.set(sx, sy, -0.72);
     rig.add(strut);
   });
 
@@ -4640,7 +4750,7 @@ export function createTrafficPoliceBoxModel(textures: ProceduralTexturePack): TH
   roofCap.position.set(0, 2.8, 0);
   box.add(roofCap);
 
-  const dmpHeader = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.48, 0.08), signMat);
+  const dmpHeader = createFramedModelSign(1.76, 0.44, textures.trafficSignDmp, 0x1e3a7a, 0.07, true);
   dmpHeader.position.set(0, 2.68, 1.08);
   box.add(dmpHeader);
 
@@ -4946,6 +5056,169 @@ export function createRooftopWaterTankClusterModel(): THREE.Group {
   dish.position.set(0, 1.25, 0.85);
   dish.rotation.x = Math.PI * 0.72;
   g.add(dish);
+
+  return g;
+}
+
+/**
+ * BATCHED DHAKA TEA-STALL PATRONS ("টং দোকানের চা-আড্ডা")
+ * Two seated local regulars chatting over steaming tea cups & biscuit plate on the tong bench.
+ */
+export function createDhakaTeaAddaPatronsModel(
+  variant: number,
+  textures: ProceduralTexturePack
+): THREE.Group {
+  const g = new THREE.Group();
+  const cupMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42 });
+  const teaMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 });
+
+  [-0.45, 0.42].forEach((pz, idx) => {
+    const npc = createDiverseDhakaNpcModel(variant * 5 + idx * 3, textures);
+    npc.root.position.set(1.26, 0.24, pz);
+    npc.root.rotation.y = -Math.PI / 2 + (idx === 0 ? 0.22 : -0.25);
+    npc.legL.rotation.x = -0.85;
+    npc.legR.rotation.x = -0.85;
+    npc.armR.rotation.x = -0.65;
+    g.add(npc.root);
+
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.026, 0.075, 7), cupMat);
+    cup.position.set(0.84, 0.92, pz);
+    g.add(cup);
+
+    const brew = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.015, 7), teaMat);
+    brew.position.set(0.84, 0.955, pz);
+    g.add(brew);
+  });
+
+  return g;
+}
+
+/**
+ * BATCHED DHAKA SIDEWALK COBBLER NOOK ("রাস্তার মুচি ও জুতা মেরামত")
+ */
+export function createDhakaMuchiRepairNookModel(variant: number): THREE.Group {
+  const g = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x9c6234, roughness: 0.72 });
+  const shirtMat = new THREE.MeshStandardMaterial({
+    color: variant % 2 === 0 ? 0x1d4ed8 : 0x0f766e,
+    roughness: 0.72,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.65 });
+  const tarpMat = new THREE.MeshStandardMaterial({
+    color: variant % 2 === 0 ? 0x2563eb : 0xb45309,
+    roughness: 0.65,
+    side: THREE.DoubleSide,
+  });
+  const sandalMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.75 });
+
+  // Wooden tool chest & cobbler seated beside iron anvil
+  const toolBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.42), woodMat);
+  toolBox.position.set(0, 0.17, 0);
+  g.add(toolBox);
+
+  const cobbler = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.45, 7), shirtMat);
+  cobbler.position.set(-0.42, 0.56, 0);
+  g.add(cobbler);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 7, 7), skinMat);
+  head.position.set(-0.4, 0.88, 0.04);
+  g.add(head);
+
+  const anvil = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.28, 6), ironMat);
+  anvil.position.set(0.38, 0.14, 0.16);
+  g.add(anvil);
+
+  [-0.14, 0.16].forEach((sx) => {
+    const chappal = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.035, 0.22), sandalMat);
+    chappal.position.set(sx, 0.36, 0.08);
+    chappal.rotation.y = sx * 1.4;
+    g.add(chappal);
+  });
+
+  // Compact footpath umbrella shade
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.85, 6), ironMat);
+  pole.position.set(-0.35, 0.925, -0.3);
+  g.add(pole);
+
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.34, 8), tarpMat);
+  canopy.position.set(-0.35, 1.88, -0.3);
+  g.add(canopy);
+
+  return g;
+}
+
+/**
+ * BATCHED OPEN-SHOP CURB DISPLAY ("দোকানের সামনের সিলিন্ডার ও পানীয় ক্রেট")
+ */
+export function createOpenShopCurbDisplayModel(kind: OpenShopKind): THREE.Group {
+  const g = new THREE.Group();
+  const redCylMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42, metalness: 0.35 });
+  const blueCylMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42, metalness: 0.35 });
+  const greenCrateMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 });
+  const cardboardMat = new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.86 });
+  const boardMat = new THREE.MeshStandardMaterial({
+    color: kind === 'pharmacy' ? 0x047857 : kind === 'recharge' ? 0xe2136e : 0xb45309,
+    roughness: 0.5,
+  });
+
+  if (kind === 'mudi' || kind === 'hotel') {
+    // Stacked LPG cooking cylinders & colorful beverage crates outside grocery/hotel shops
+    [-0.36, 0.06].forEach((cx, i) => {
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.16, 0.62, 8),
+        i === 0 ? redCylMat : blueCylMat
+      );
+      cyl.position.set(cx, 0.31, 0);
+      g.add(cyl);
+    });
+    const crate1 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.36), greenCrateMat);
+    crate1.position.set(0.56, 0.14, 0.04);
+    g.add(crate1);
+    const crate2 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.26, 0.34), redCylMat);
+    crate2.position.set(0.56, 0.41, 0.04);
+    g.add(crate2);
+  } else {
+    // Stacked supply cartons + compact sidewalk A-frame promo stand
+    const box1 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.36, 0.42), cardboardMat);
+    box1.position.set(-0.32, 0.18, 0);
+    g.add(box1);
+    const box2 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.36), cardboardMat);
+    box2.position.set(-0.32, 0.5, 0);
+    g.add(box2);
+    const aFrame = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.82, 0.08), boardMat);
+    aFrame.position.set(0.36, 0.41, 0.12);
+    aFrame.rotation.x = -0.14;
+    g.add(aFrame);
+  }
+
+  return g;
+}
+
+/**
+ * ICONIC BANGLADESH POST OFFICE RED LETTERBOX ("বাংলাদেশ ডাক বিভাগের লাল ডাকবাক্স")
+ */
+export function createDhakaRedPostBoxModel(): THREE.Group {
+  const g = new THREE.Group();
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.46, metalness: 0.18 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.5 });
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+  const slotMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
+
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.18, 10), baseMat);
+  plinth.position.y = 0.09;
+  g.add(plinth);
+
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.88, 12), redMat);
+  drum.position.y = 0.62;
+  g.add(drum);
+
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
+  hood.position.y = 1.04;
+  g.add(hood);
+
+  const mailSlot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.05), slotMat);
+  mailSlot.position.set(0, 0.88, 0.2);
+  g.add(mailSlot);
 
   return g;
 }
@@ -5959,10 +6232,20 @@ export function createCityGridCell(
     shelterWaiter.root.rotation.y = Math.PI / 2;
     staticBatchRoot.add(shelterWaiter.root);
 
+    const shelterCommuterNS = createDiverseDhakaNpcModel(cellIndex * 3 + 5, textures);
+    shelterCommuterNS.root.position.set(10.0, 0.26, -26.4);
+    shelterCommuterNS.root.rotation.y = Math.PI / 2;
+    staticBatchRoot.add(shelterCommuterNS.root);
+
     const busShelterEW = createDhakaBusShelterModel(cellIndex + 1);
     busShelterEW.position.set(-25.5, 0, 10.35);
     busShelterEW.rotation.y = Math.PI / 2;
     staticBatchRoot.add(busShelterEW);
+
+    const shelterCommuterEW = createDiverseDhakaNpcModel(cellIndex * 3 + 7, textures);
+    shelterCommuterEW.root.position.set(-26.3, 0.26, 9.8);
+    shelterCommuterEW.root.rotation.y = 0;
+    staticBatchRoot.add(shelterCommuterEW.root);
 
     if (cellIndex % 2 === 1) {
       const shelterWaiterEW = createBorkaWomanModel(cellIndex + 4, textures);
@@ -6348,10 +6631,19 @@ export function createCityGridCell(
     buntingNS.position.set(0, 0, -28);
     staticBatchRoot.add(buntingNS);
 
+    const buntingNS2 = createFestiveBuntingGarland(18, textures);
+    buntingNS2.position.set(0, 0, 33.5);
+    staticBatchRoot.add(buntingNS2);
+
     const buntingEW = createFestiveBuntingGarland(18, textures);
     buntingEW.rotation.y = Math.PI / 2;
     buntingEW.position.set(28, 0, 0);
     staticBatchRoot.add(buntingEW);
+
+    const buntingEW2 = createFestiveBuntingGarland(18, textures);
+    buntingEW2.rotation.y = Math.PI / 2;
+    buntingEW2.position.set(-33.5, 0, 0);
+    staticBatchRoot.add(buntingEW2);
 
     // Overhead Cross-Street Hanging Election Poster Strings ("রশিতে ঝোলানো নির্বাচনী পোস্টার")
     const eStringNS1 = createElectionPosterStringModel(19.2, textures, 5.15);
@@ -6401,12 +6693,12 @@ export function createCityGridCell(
 
     // Towering Dhaka Mega T-Unipole Billboards flanking intersections cleanly behind corner trees!
     const billboardA = createDhakaUnipoleBillboardModel(textures, cellIndex);
-    billboardA.position.set(15.1, 0, -15.1);
+    billboardA.position.set(13.8, 0, -13.8);
     billboardA.rotation.y = -Math.PI / 4;
     staticBatchRoot.add(billboardA);
 
     const billboardB = createDhakaUnipoleBillboardModel(textures, cellIndex + 3);
-    billboardB.position.set(-15.1, 0, 15.1);
+    billboardB.position.set(-13.8, 0, 13.8);
     billboardB.rotation.y = (Math.PI * 3) / 4;
     staticBatchRoot.add(billboardB);
 
@@ -6455,15 +6747,40 @@ export function createCityGridCell(
       staticBatchRoot.add(wasaWork);
     }
 
-    // Iconic Dhaka Tong Cha-Biscuit Stalls ("টং দোকান" with seated Cha-Mama) tucked on sidewalk corners
+    // Iconic Dhaka Tong Cha-Biscuit Stalls ("টং দোকান" with seated Cha-Mama & chatting patrons) tucked on sidewalk corners
     const tongNS = createDhakaTongChaStallModel(textures);
     tongNS.position.set(-10.85, 0.26, -38.5);
     staticBatchRoot.add(tongNS);
+
+    const teaAddaNS = createDhakaTeaAddaPatronsModel(cellIndex, textures);
+    teaAddaNS.position.set(-10.85, 0.26, -38.5);
+    staticBatchRoot.add(teaAddaNS);
 
     const tongEW = createDhakaTongChaStallModel(textures);
     tongEW.rotation.y = -Math.PI / 2;
     tongEW.position.set(-38.5, 0.26, -10.85);
     staticBatchRoot.add(tongEW);
+
+    const teaAddaEW = createDhakaTeaAddaPatronsModel(cellIndex + 2, textures);
+    teaAddaEW.rotation.y = -Math.PI / 2;
+    teaAddaEW.position.set(-38.5, 0.26, -10.85);
+    staticBatchRoot.add(teaAddaEW);
+
+    // Dhaka Sidewalk Vibe: Roadside Cobblers ("মুচি") & Iconic Red Post Box ("ডাকবাক্স")
+    const muchiA = createDhakaMuchiRepairNookModel(cellIndex);
+    muchiA.position.set(10.5, 0.26, 15.2);
+    muchiA.rotation.y = -Math.PI / 2;
+    staticBatchRoot.add(muchiA);
+
+    const muchiB = createDhakaMuchiRepairNookModel(cellIndex + 1);
+    muchiB.position.set(-15.8, 0.26, 10.4);
+    muchiB.rotation.y = Math.PI;
+    staticBatchRoot.add(muchiB);
+
+    const postBox = createDhakaRedPostBoxModel();
+    postBox.position.set(10.2, 0.26, 20.5);
+    postBox.rotation.y = -Math.PI / 2;
+    staticBatchRoot.add(postBox);
 
     // Parked Water-Jar & Fruit Rickshaw-Van Carts near curb edges ("পানির জার ও ফলের ভ্যানগাড়ি")
     const vanNS = createDhakaCurbVanCartModel(cellIndex % 2 === 0);
@@ -6496,16 +6813,20 @@ export function createCityGridCell(
 
     // Walk-in Open-Shutter Dhaka Roadside Shops ("খোলা দোকান": Pharmacy, Mudi, bKash/Mobile, Cha-Hotel)
     const openShopSpots: Array<{ x: number; z: number; rotY: number }> = [
-      { x: -13.4, z: 18.2, rotY: Math.PI / 2 },
-      { x: 13.4, z: -18.2, rotY: -Math.PI / 2 },
-      { x: 18.2, z: -13.4, rotY: 0 },
-      { x: -18.2, z: 13.4, rotY: Math.PI },
+      { x: -13.6, z: 18.8, rotY: Math.PI / 2 },
+      { x: 13.6, z: -18.8, rotY: -Math.PI / 2 },
+      { x: 18.8, z: -13.6, rotY: 0 },
+      { x: -18.8, z: 13.6, rotY: Math.PI },
     ];
     openShopSpots.forEach((sp, sIdx) => {
       const built = createDhakaOpenShopModel(textures, cellIndex + sIdx);
       built.mesh.position.set(sp.x, 0, sp.z);
       built.mesh.rotation.y = sp.rotY;
       staticBatchRoot.add(built.mesh);
+
+      const curbDisplay = createOpenShopCurbDisplayModel(built.kind);
+      curbDisplay.position.set(0, 0.26, 3.35);
+      built.mesh.add(curbDisplay);
     });
 
     // Interactive Street Vendor Power-Up Kiosks ("স্পেশাল চা-ব্রেক" & "মামার ঝালমুড়ি") facing curb edge
@@ -6544,10 +6865,10 @@ export function createCityGridCell(
   // Register Open Shop interaction zones deterministically for every cell (including template clones)
   const openShopKinds: OpenShopKind[] = ['pharmacy', 'mudi', 'recharge', 'hotel'];
   const openShopCoords: Array<[number, number]> = [
-    [-13.4, 18.2],
-    [13.4, -18.2],
-    [18.2, -13.4],
-    [-18.2, 13.4],
+    [-13.6, 18.8],
+    [13.6, -18.8],
+    [18.8, -13.6],
+    [-18.8, 13.6],
   ];
   const openShops: CityCellOpenShopData[] = openShopCoords.map(([lx, lz], sIdx) => ({
     kind: openShopKinds[((templateKey + sIdx) % openShopKinds.length + openShopKinds.length) % openShopKinds.length],
